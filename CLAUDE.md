@@ -57,21 +57,47 @@ The owner (Mozart Standard Co., Pattaya, Thailand) runs an Apify Store portfolio
   (lesson of 28.11.2026: Wise Business does not onboard Thai limited companies).
 - Prices: the owner does not want price increases (after the Google Play increase on 9.11 its
   paying users stopped). Do not propose raising prices.
+- Check the terms of use of every source BEFORE building, not only robots.txt; when extending an
+  existing Actor, re-check its source and its code against these rules too (lesson of 30.11.2026:
+  the AliExpress Actor was published without a terms check and passes a bot check with a browser
+  User-Agent and rotating residential addresses). A terms risk is the owner's decision; a bot check
+  or CAPTCHA is not: drop the source.
+- `.claude/settings.json` allows one command by the owner's request: `curl` with the honest
+  User-Agent `aliexpress-scraper-check` to www.aliexpress.com. It is not a licence to bypass checks.
 
-## Open work (12.11.2026)
+## Payouts (checked 29–30.11.2026)
 
-1. **UAE Property Deals** (`robertosan16/uae-property-deals`): published 12.11, build 0.1.3.
-   Property Finder's terms (checked 13.11, after publishing) forbid automated access and commercial
-   use of its content. The owner waits for the Dubai friend's answer on rebuilding it on official
-   DLD data (option C); until then it stays published by the owner's decision. Check the terms of
-   use of every new source BEFORE building, not only robots.txt.
-2. **DLD CSV**: the owner downloads transaction CSVs from dubailand.gov.ae by hand (the search has a
-   reCAPTCHA) and uploads them to the Apify key-value store; add CSV input to the UAE Actor once
-   the first file arrives. The friend in Dubai checks which DLD datasets data.dubai offers.
-3. **Store check on 17.11** (scheduled): users and search positions of Google Play Developer
-   Leads, ASO Keyword Rank Tracker, Telegram Channel Analytics, Website Marketing Audit and UAE
-   Property Deals against competitors.
-4. Reviews offer (Apify, $20): Trustpilot and G2 published (G2 approved 12.11); TrustRadius
-   waiting for approval; Capterra link not found yet. The reward form needs all 4 published review
-   links and can be sent only once: do not send it before that.
-5. Thai property: Pattaya weekly schedule runs on Mondays with page checks.
+- Apify pays developers by PayPal or Wise ($20 minimum) or bank transfer (SWIFT from Czechia, SHA,
+  $100 minimum, intermediaries $10–50, up to 14 days). Billing details: Insights → Payouts →
+  Billing details; changing only the payment method needs no new identity check.
+- From Thailand only the bank transfer works: PayPal Payouts does not include Thailand (the October
+  payout $24.26 was declined), and Wise has stopped issuing currencies and account details for
+  Thai customers (Wise support, 29.11); Wise Business in Thailand takes only freelancers and sole
+  proprietors, not Co., Ltd. A personal PayPal Thailand account needs a Thai ID (NDID).
+- Decision: the portfolio stays the company's business; payouts go by bank transfer to the
+  company's Thai account; the company pays its tools (Claude, Apify) from it. Future: when Wise
+  opens in Thailand, the portfolio may pass to Robert (DTV, Wise Business freelancer account
+  open) if he runs it himself; order and conditions are in PLAN.md. A monthly scheduled task
+  (2nd, 14:34 Bangkok) checks Wise's Thailand pages.
+- Never route payouts through another person's account (friend, intermediary, "we receive PayPal
+  for you" services): Apify checks the beneficial owner; false details can forfeit the balance.
+
+## Open work (30.11.2026)
+
+1. **Payouts**: the owner enters the company's bank details in Apify (Different method). The
+   declined $24.26 should roll over; $100 expected around March–April 2027 (estimate).
+2. **AliExpress Actor**: owner's decision pending: move to the official AliExpress API (users bring
+   their own key), keep as is, or unpublish. Product details from `/item/` pages are not built
+   (bot check).
+3. **Workday Jobs Scraper**: deprecated, still blocked (429 from Apify, 29.11); owner's decision
+   pending on cancelling monetization and unpublishing.
+4. **Honest User-Agent**: google-play, app-store, thai-property and aliexpress still send a browser
+   User-Agent; fix them (check that each source still answers an honest client).
+5. **App Data All-in-One**: published 28.11; month result on 28.12 (scheduled): users and revenue,
+   search positions against the 27.11 baseline.
+6. **UAE Property Deals**: stays published by the owner's decision (Property Finder's terms forbid
+   automated access); waiting for the Dubai friend on rebuilding it on official DLD data. DLD CSV:
+   add CSV input once the owner uploads the first file.
+7. Reviews offer (Apify, $20): TrustRadius rejected the review (16.11), so the reward form cannot be
+   completed; do not send it.
+8. Thai property: Pattaya weekly schedule runs on Mondays with page checks.

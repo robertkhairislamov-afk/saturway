@@ -384,9 +384,14 @@ const wantsFloor = (l) => (input.floorChecksFor === 'condos'
   ? l.propertyType === 'condo' && !(l.key in unitTowers) && (floorOf(l) == null || towerFromList(l) == null)
   : l.lotId && !(l.key in unitFloors) && floorOf(l) == null);
 const floorTodo = [...new Map(allListings.filter(wantsFloor).map((l) => [l.key, l])).values()];
-// Listings of the biggest lots first: they gain the most from a floor.
+// Listings of the biggest lots first: they gain the most from a floor. Then the buildings with the
+// most listings, so the floor map fills building by building, the busiest first.
 const lotSize = new Map(lots.map((lot) => [lot.lotId, lot.listings]));
-floorTodo.sort((a, b) => (lotSize.get(b.lotId) ?? 0) - (lotSize.get(a.lotId) ?? 0));
+const projectSize = new Map();
+for (const l of allListings) if (l.projectKey) projectSize.set(l.projectKey, (projectSize.get(l.projectKey) ?? 0) + 1);
+floorTodo.sort((a, b) => (lotSize.get(b.lotId) ?? 0) - (lotSize.get(a.lotId) ?? 0)
+  || (projectSize.get(b.projectKey) ?? 0) - (projectSize.get(a.projectKey) ?? 0)
+  || String(a.projectKey ?? '').localeCompare(String(b.projectKey ?? '')));
 const floorChecks = floorTodo.slice(0, input.maxFloorChecksPerRun);
 summary.floors = { checked: 0, found: 0, failed: 0, leftForNextRuns: floorTodo.length - floorChecks.length };
 if (floorChecks.length) {

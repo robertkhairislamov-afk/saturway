@@ -98,6 +98,21 @@
       "default": 3000,
       "prefill": 20
     },
+    "floorChecksFor": {
+      "title": "Floor checks for",
+      "type": "string",
+      "editor": "select",
+      "description": "Which listings get their own page read for the floor and the building of a complex (\"Building A\", \"Tower 2\"): units listed more than once (lots), or every condo listing whose floor or building is not known yet (condos), for a map of the floors on offer. Each page is read once; the rest are read in the next runs.",
+      "enum": [
+        "lots",
+        "condos"
+      ],
+      "enumTitles": [
+        "Units listed more than once",
+        "Every condo listing"
+      ],
+      "default": "lots"
+    },
     "maxPageChecksPerRun": {
       "title": "Listing pages to check per run",
       "type": "integer",

@@ -238,6 +238,23 @@ export function unitFloorOf(description) {
   return found.size === 1 ? [...found][0] : null;
 }
 
+// The building of a complex the unit is in: "Building A", "Tower 2", "Block C", "Wing B",
+// "อาคาร A". Letters must be capitals ("building a pool" is not a building); a number followed by
+// floors, units, bedrooms or an area is not one either. Two different buildings named: null.
+const TOWER_WORD = '(?:[Bb]uilding|BUILDING|[Bb]ldg\\.?|[Tt]ower|TOWER|[Bb]lock|BLOCK|[Ww]ing|WING)\\s*(?:[Nn]o\\.?\\s*)?';
+const TOWER_PATTERNS = [
+  new RegExp(`\\b${TOWER_WORD}([A-H])\\b`, 'g'),
+  new RegExp(`\\b${TOWER_WORD}(\\d{1,2})\\b(?![\\s-]*(?:floors?|FLOORS?|stor|STOR|levels?|units?|rai|sq|bed|BED|br\\b|%|m\\b|th\\b|st\\b|nd\\b|rd\\b))`, 'g'),
+  /อาคาร\s*([A-H]|\d{1,2})(?![\d])/g,
+];
+export function towerOf(...texts) {
+  const found = new Set();
+  for (const text of texts) {
+    for (const pattern of TOWER_PATTERNS) for (const m of String(text ?? '').matchAll(pattern)) found.add(m[1].toUpperCase());
+  }
+  return found.size === 1 ? [...found][0] : null;
+}
+
 // Facts the advertiser writes only in the description: foreign or Thai quota, freehold or
 // leasehold, the unit's floor and its view.
 export function descriptionFacts(description) {

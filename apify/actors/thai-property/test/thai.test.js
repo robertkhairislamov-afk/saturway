@@ -532,3 +532,17 @@ test('listing pages: the site update date makes a listing fresh, and units no lo
   assert.deepEqual([listings[1].lastActivityAt, listings[1].siteUpdatedAt, listings[1].siteStatus, listings[1].offMarket], ['2026-11-01', '2026-08-09', 'not for sale', true]);
   assert.deepEqual([listings[2].siteStatus, listings[2].offMarket], ['page removed', true]);
 });
+
+test('towerOf: the building of a complex, not articles or floor counts', async () => {
+  const { towerOf } = await import('../src/dotproperty.js');
+  assert.equal(towerOf('2 bedroom in Building A, 15th floor'), 'A');
+  assert.equal(towerOf('Riviera Wongamat Tower 2 sea view'), '2');
+  assert.equal(towerOf('ห้องอาคาร B ชั้น 8'), 'B');
+  assert.equal(towerOf('Block C unit'), 'C');
+  assert.equal(towerOf('The building a pool and gym'), null);
+  assert.equal(towerOf('Building 30 floors high'), null);
+  assert.equal(towerOf('Tower 1 bedroom for rent'), null);
+  assert.equal(towerOf('Building A and Building B available'), null);
+  assert.equal(towerOf('Title: Tower B', 'Nice unit in tower B'), 'B');
+  assert.equal(towerOf(null), null);
+});

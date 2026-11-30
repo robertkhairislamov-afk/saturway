@@ -122,6 +122,7 @@ export function projectRecords(listings, { details = {}, removed = {} } = {}) {
       construction: info.construction ?? null,
       completedYear: info.completedYear ?? null,
       floors: info.floors ?? null,
+      buildings: info.buildings ?? null,
       units,
       nearestLandmark: info.nearestLandmark ?? null,
       nearestLandmarkKm: info.nearestLandmarkKm ?? null,

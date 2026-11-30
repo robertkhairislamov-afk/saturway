@@ -5,7 +5,7 @@
 import { Actor, log } from 'apify';
 
 import { districtOf } from './areas.js';
-import { MAX_RESULTS, PAGE_SIZE, parseListPage, parseListingPage, searchUrl } from './dotproperty.js';
+import { MAX_RESULTS, PAGE_SIZE, parseListPage, parseListingPage, searchUrl, towerOf } from './dotproperty.js';
 import { applyHistory, dayNumber, keepAsSeen, loadHistory, rememberLots, saveHistory } from './history.js';
 import { HttpError, createHttpClient, mapLimit } from './http.js';
 import { belowMarket, ownershipOf } from './deals.js';
@@ -30,6 +30,7 @@ const input = {
   maxProjectDetailsPerRun: 600,
   maxRemovalChecksPerRun: 1500,
   maxFloorChecksPerRun: 3000,
+  floorChecksFor: 'lots',
   maxPageChecksPerRun: 3000,
   lotsFor: ['sale'],
   maxNewPhotoHashesPerRun: 20000,
@@ -365,6 +366,10 @@ function findAllLots() {
 // neighbouring units furnished alike share photos. Each listing's page is read once; the floor
 // (or null when the description names none) is kept in the memory.
 const unitFloors = (await memory.getValue('unit-floors')) ?? {};
+// The building of a complex each read page names ("Building A", "Tower 2"); a key here means the
+// listing's page was read for it (null: the page names none).
+const unitTowers = (await memory.getValue('unit-towers')) ?? {};
+const towerFromList = (l) => towerOf(l.title, l.descriptionStart);
 // Each page read also tells when the agency last updated the listing and whether it is still for
 // sale (see pages.js); the answers are kept for a week.
 const pageChecks = (await memory.getValue('page-checks')) ?? {};
@@ -373,9 +378,12 @@ applyPageChecks(allListings, pageChecks, today);
 const applyFloors = () => { for (const l of allListings) if (unitFloors[l.key] != null) l.unitFloor = unitFloors[l.key]; };
 applyFloors();
 let lots = findAllLots();
-const floorTodo = [...new Map(allListings
-  .filter((l) => l.lotId && !(l.key in unitFloors) && floorOf(l) == null)
-  .map((l) => [l.key, l])).values()];
+// "lots": units listed more than once (to tell neighbours apart). "condos": every condo listing
+// whose floor or building is not known yet, for a map of floors on offer; lots still go first.
+const wantsFloor = (l) => (input.floorChecksFor === 'condos'
+  ? l.propertyType === 'condo' && !(l.key in unitTowers) && (floorOf(l) == null || towerFromList(l) == null)
+  : l.lotId && !(l.key in unitFloors) && floorOf(l) == null);
+const floorTodo = [...new Map(allListings.filter(wantsFloor).map((l) => [l.key, l])).values()];
 // Listings of the biggest lots first: they gain the most from a floor.
 const lotSize = new Map(lots.map((lot) => [lot.lotId, lot.listings]));
 floorTodo.sort((a, b) => (lotSize.get(b.lotId) ?? 0) - (lotSize.get(a.lotId) ?? 0));
@@ -392,6 +400,7 @@ if (floorChecks.length) {
     try {
       const page = parseListingPage(await http.get(l.url));
       unitFloors[l.key] = page.unitFloor ?? null;
+      unitTowers[l.key] = towerOf(page.description) ?? null;
       pageChecks[l.key] = pageCheck(today, page);
       summary.floors.checked++;
       if (page.unitFloor != null) summary.floors.found++;
@@ -400,10 +409,14 @@ if (floorChecks.length) {
       // A removed page will not tell: remember that, so it is not asked again.
       if (error instanceof HttpError && (error.status === 404 || error.status === 410)) {
         unitFloors[l.key] = null;
+        unitTowers[l.key] = null;
         pageChecks[l.key] = removedCheck(today);
       }
     }
-    if (summary.floors.checked % 200 === 0 && summary.floors.checked) await memory.setValue('unit-floors', unitFloors);
+    if (summary.floors.checked % 200 === 0 && summary.floors.checked) {
+      await memory.setValue('unit-floors', unitFloors);
+      await memory.setValue('unit-towers', unitTowers);
+    }
   });
   if (summary.floors.found) {
     applyFloors();
@@ -430,6 +443,7 @@ if (floorChecks.length) {
         const page = parseListingPage(await http.get(l.url));
         pageChecks[l.key] = pageCheck(today, page);
         if (l.lotId && !(l.key in unitFloors)) unitFloors[l.key] = page.unitFloor ?? null;
+        if (!(l.key in unitTowers)) unitTowers[l.key] = towerOf(page.description) ?? null;
         summary.pageChecks.checked++;
         if (page.available === false) summary.pageChecks.notForSale++;
         else summary.pageChecks.forSale++;
@@ -451,6 +465,7 @@ if (floorChecks.length) {
 // Only listings still on the market are kept.
 const current = new Set(allListings.map((l) => l.key));
 await memory.setValue('unit-floors', Object.fromEntries(Object.entries(unitFloors).filter(([key]) => current.has(key))));
+await memory.setValue('unit-towers', Object.fromEntries(Object.entries(unitTowers).filter(([key]) => current.has(key))));
 const duplicates = new Map();
 for (const lot of lots) {
   if (lot.transaction !== 'sale') continue;
@@ -511,7 +526,7 @@ await push(await Actor.openDataset({ alias: 'districts' }), districts);
 await push(await Actor.openDataset({ alias: 'lots' }), lots);
 await push(await Actor.openDataset({ alias: 'belowMarket' }), deals);
 await push(await Actor.openDataset({ alias: 'removed' }), removedAll.map((r) => ({ recordType: 'removed', ...r, scrapedAt })));
-if (input.saveListings) await push(await Actor.openDataset({ alias: 'listings' }), allListings.map(({ photoUrls, photoKeys, previousLotId, offMarket, ...l }) => ({ ...l, floor: floorOf(l) ?? null })));
+if (input.saveListings) await push(await Actor.openDataset({ alias: 'listings' }), allListings.map(({ photoUrls, photoKeys, previousLotId, offMarket, ...l }) => ({ ...l, floor: floorOf(l) ?? null, tower: unitTowers[l.key] ?? towerFromList(l) })));
 
 summary.stoppedEarlyForTimeLimit = timeWarned;
 summary.finishedAt = new Date().toISOString();

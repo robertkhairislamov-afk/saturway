@@ -88,13 +88,11 @@ The owner (Mozart Standard Co., Pattaya, Thailand) runs an Apify Store portfolio
    which guides say requires an AliExpress seller account in 6 countries (unverified).
 3. **Workday Jobs Scraper**: deprecated, still blocked (429 from Apify, 29.11); owner's decision
    pending on cancelling monetization and unpublishing.
-4. **Honest User-Agent**: google-play, app-store, thai-property and aliexpress still send a browser
-   User-Agent; fix them (check that each source still answers an honest client).
-5. **App Data All-in-One**: published 28.11; month result on 28.12 (scheduled): users and revenue,
+4. **App Data All-in-One**: published 28.11; month result on 28.12 (scheduled): users and revenue,
    search positions against the 27.11 baseline.
-6. **UAE Property Deals**: stays published by the owner's decision (Property Finder's terms forbid
+5. **UAE Property Deals**: stays published by the owner's decision (Property Finder's terms forbid
    automated access); waiting for the Dubai friend on rebuilding it on official DLD data. DLD CSV:
    add CSV input once the owner uploads the first file.
-7. Reviews offer (Apify, $20): TrustRadius rejected the review (16.11), so the reward form cannot be
+6. Reviews offer (Apify, $20): TrustRadius rejected the review (16.11), so the reward form cannot be
    completed; do not send it.
-8. Thai property: Pattaya weekly schedule runs on Mondays with page checks.
+7. Thai property: Pattaya weekly schedule runs on Mondays with page checks.

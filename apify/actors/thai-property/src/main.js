@@ -132,18 +132,20 @@ async function confirmGone(missing, seen, label) {
 }
 
 const runStore = await Actor.openKeyValueStore();
-for (const [index, search] of searches.entries()) {
+// One search: its list pages, the history of what left the market, its row in the SUMMARY.
+async function runSearch(search, index, { retry = false } = {}) {
   const label = `${search.propertyType} for ${search.transaction} in ${search.location}`;
   // After a migration: a search this run already finished is taken from the run's store.
-  const resumed = await loadSearchState(runStore, index).catch(() => null);
+  const resumed = retry ? null : await loadSearchState(runStore, index).catch(() => null);
   if (resumed) {
     summary.searches.push({ ...resumed.row, resumed: true });
     pushAll(allListings, resumed.listings);
     pushAll(removedAll, resumed.removed);
     log.info(`${label}: ${resumed.listings.length} listings taken from before the migration.`);
-    continue;
+    return resumed.row;
   }
   const row = { search: label, url: searchUrl(search), reported: null, priceRanges: 1, pages: 0, listings: 0, complete: false, error: null };
+  if (retry) row.retried = true;
   summary.searches.push(row);
   try {
     const first = parseListPage(await http.get(searchUrl(search)));
@@ -203,6 +205,26 @@ for (const [index, search] of searches.entries()) {
   } catch (error) {
     row.error = error.message;
     log.error(`${label}: ${error.message}`);
+  }
+  return row;
+}
+
+// A search the site refused (HTTP 403 or 429 on its first page, after the client's own retries)
+// is tried once more at the end of the run, after a pause, instead of being left empty.
+const REFUSED_RETRY_PAUSE_MS = 10 * 60 * 1000;
+const refused = [];
+for (const [index, search] of searches.entries()) {
+  const row = await runSearch(search, index);
+  if (row.error && row.pages === 0 && /HTTP (403|429)\b/.test(row.error)) refused.push({ index, search, row });
+}
+if (refused.length && !outOfTime()) {
+  log.info(`${refused.length} search(es) refused by the site; trying again in ${REFUSED_RETRY_PAUSE_MS / 60000} minutes.`);
+  await Actor.setStatusMessage(`Waiting ${REFUSED_RETRY_PAUSE_MS / 60000} minutes before retrying ${refused.length} refused search(es).`);
+  await new Promise((resolve) => setTimeout(resolve, REFUSED_RETRY_PAUSE_MS));
+  for (const { index, search, row } of refused) {
+    if (outOfTime()) break;
+    summary.searches.splice(summary.searches.indexOf(row), 1);
+    await runSearch(search, index, { retry: true });
   }
 }
 
@@ -489,7 +511,7 @@ await push(await Actor.openDataset({ alias: 'districts' }), districts);
 await push(await Actor.openDataset({ alias: 'lots' }), lots);
 await push(await Actor.openDataset({ alias: 'belowMarket' }), deals);
 await push(await Actor.openDataset({ alias: 'removed' }), removedAll.map((r) => ({ recordType: 'removed', ...r, scrapedAt })));
-if (input.saveListings) await push(await Actor.openDataset({ alias: 'listings' }), allListings.map(({ photoUrls, photoKeys, previousLotId, offMarket, ...l }) => l));
+if (input.saveListings) await push(await Actor.openDataset({ alias: 'listings' }), allListings.map(({ photoUrls, photoKeys, previousLotId, offMarket, ...l }) => ({ ...l, floor: floorOf(l) ?? null })));
 
 summary.stoppedEarlyForTimeLimit = timeWarned;
 summary.finishedAt = new Date().toISOString();

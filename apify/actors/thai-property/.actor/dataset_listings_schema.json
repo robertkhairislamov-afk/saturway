@@ -148,6 +148,9 @@
       "unitFloor": {
         "description": "The unit's floor from the full description on the listing's page; read only for listings in a lot whose list-page text names no floor."
       },
+      "floor": {
+        "description": "The unit's floor: unitFloor when the listing's page was read, otherwise the floor named at the start of the description; null when unknown."
+      },
       "priceChangedAt": {
         "description": "Day the price last changed, as seen by this Actor's runs; null when it has not changed."
       },

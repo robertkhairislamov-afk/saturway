@@ -546,3 +546,12 @@ test('towerOf: the building of a complex, not articles or floor counts', async (
   assert.equal(towerOf('Title: Tower B', 'Nice unit in tower B'), 'B');
   assert.equal(towerOf(null), null);
 });
+
+test('parseListingPage: the unit floor from the details row, not the building floors', () => {
+  const html = '<html><body><span>1</span><span>Bed</span><span>67</span><span>SqM</span><span>Floor</span><span>12</span><span>Features</span>'
+    + '<span>Construction</span><span>Completed</span><span>Floors</span><span>30</span><span>Buildings</span><span>2</span></body></html>';
+  const page = parseListingPage(html);
+  assert.equal(page.unitFloor, 12);
+  assert.equal(page.project.floors, 30);
+  assert.equal(page.project.buildings, 2);
+});

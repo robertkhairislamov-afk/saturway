@@ -301,6 +301,10 @@ export function parseListingPage(html) {
   const images = Array.isArray(entity.image) ? entity.image : entity.image ? [entity.image] : [];
   const description = typeof listing?.description === 'string' ? listing.description : typeof entity.description === 'string' ? entity.description : null;
   const availability = String(entity.offers?.availability ?? '');
+  // The unit's floor from the details row ("Floor | 12"), else from the description.
+  const facts = descriptionFacts(description);
+  const detailsFloor = number(field(text, 'Floor'));
+  const unitFloor = detailsFloor != null && detailsFloor >= 1 && detailsFloor <= 99 ? detailsFloor : facts.unitFloor;
   return {
     listingId,
     // InStock while the listing is on offer; sold or withdrawn listings say otherwise.
@@ -317,7 +321,8 @@ export function parseListingPage(html) {
     images,
     imageKeys: images.map(imageKey).filter(Boolean),
     description,
-    ...descriptionFacts(description),
+    ...facts,
+    unitFloor,
     project: {
       name: field(text, 'Project Name'),
       developer: field(text, 'Developer'),

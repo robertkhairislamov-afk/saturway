@@ -62,6 +62,11 @@ The owner (Mozart Standard Co., Pattaya, Thailand) runs an Apify Store portfolio
   the AliExpress Actor was published without a terms check and passes a bot check with a browser
   User-Agent and rotating residential addresses). A terms risk is the owner's decision; a bot check
   or CAPTCHA is not: drop the source.
+- **Before proposing any new Actor or feature**, show the owner a short check first and ask "do
+  it?" only after it: (1) the source's or API's terms, (2) bot protection, (3) access from the
+  owner's case (Thailand, Thai company), (4) money: competitors' users and prices. If any point is
+  "no", say so and do not propose the work (lesson of 30.11.2026: AliExpress details were proposed
+  before these checks).
 - `.claude/settings.json` allows one command by the owner's request: `curl` with the honest
   User-Agent `aliexpress-scraper-check` to www.aliexpress.com. It is not a licence to bypass checks.
 
@@ -86,9 +91,10 @@ The owner (Mozart Standard Co., Pattaya, Thailand) runs an Apify Store portfolio
 
 1. **Payouts**: the owner enters the company's bank details in Apify (Different method). The
    declined $24.26 should roll over; $100 expected around March–April 2027 (estimate).
-2. **AliExpress Actor**: owner's decision pending: move to the official AliExpress API (users bring
-   their own key), keep as is, or unpublish. Product details from `/item/` pages are not built
-   (bot check).
+2. **AliExpress Actor**: parked by the owner (30.11), stays as is; maybe later. Product details from
+   `/item/` pages are not built (bot check). The official API forbids reselling its data with our
+   own key (API Use Agreement 7.3.2, 7.9); a bring-your-own-key Actor needs a developer account,
+   which guides say requires an AliExpress seller account in 6 countries (unverified).
 3. **Workday Jobs Scraper**: deprecated, still blocked (429 from Apify, 29.11); owner's decision
    pending on cancelling monetization and unpublishing.
 4. **Honest User-Agent**: google-play, app-store, thai-property and aliexpress still send a browser

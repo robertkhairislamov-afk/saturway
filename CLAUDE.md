@@ -62,11 +62,6 @@ The owner (Mozart Standard Co., Pattaya, Thailand) runs an Apify Store portfolio
   the AliExpress Actor was published without a terms check and passes a bot check with a browser
   User-Agent and rotating residential addresses). A terms risk is the owner's decision; a bot check
   or CAPTCHA is not: drop the source.
-- **Before proposing any new Actor or feature**, show the owner a short check first and ask "do
-  it?" only after it: (1) the source's or API's terms, (2) bot protection, (3) access from the
-  owner's case (Thailand, Thai company), (4) money: competitors' users and prices. If any point is
-  "no", say so and do not propose the work (lesson of 30.11.2026: AliExpress details were proposed
-  before these checks).
 - `.claude/settings.json` allows one command by the owner's request: `curl` with the honest
   User-Agent `aliexpress-scraper-check` to www.aliexpress.com. It is not a licence to bypass checks.
 

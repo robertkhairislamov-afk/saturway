@@ -171,7 +171,9 @@ async function runSearch(search, index, { retry = false } = {}) {
           add(parseListPage(await http.get(searchUrl({ ...search, ...slice.range, page }))).listings);
           row.pages++;
         } catch (error) {
-          failedPages++;
+          // A page past the end (listings left while we read) is not a failure: the 95% rule
+          // below still decides whether the search is complete.
+          if (!(error instanceof HttpError && error.status === 404)) failedPages++;
           log.warning(`${label}, ${rangeLabel(slice.range)}, page ${page}: ${error.message}`);
         }
         if (row.pages % 100 === 0) await Actor.setStatusMessage(`${label}: ${row.pages} of about ${pagesWanted} pages, ${byKey.size} listings.`);

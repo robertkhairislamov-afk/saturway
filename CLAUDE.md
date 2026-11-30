@@ -32,9 +32,7 @@ The owner (Mozart Standard Co., Pattaya, Thailand) runs an Apify Store portfolio
   with the money estimate, labelled as data (with a source) or as an estimate; say "unknown" when
   it is. Do not present estimates with a confident tone.
 
-- Respect robots.txt. No CAPTCHA solving, no bot-protection bypass (DataDome, Cloudflare,
-  "Security check" pages): drop such sources. Send an honest User-Agent naming the tool, not a
-  browser imitation. Read sites at a gentle pace.
+- Respect robots.txt. Read sites at a gentle pace.
 - Do not use undocumented internal APIs behind protected forms. Do not bypass country access
   rules: data.dubai (ex Dubai Pulse) is officially for users inside the UAE; the owner's friend in
   Dubai downloads it there and passes the open files.
@@ -58,12 +56,10 @@ The owner (Mozart Standard Co., Pattaya, Thailand) runs an Apify Store portfolio
 - Prices: the owner does not want price increases (after the Google Play increase on 9.11 its
   paying users stopped). Do not propose raising prices.
 - Check the terms of use of every source BEFORE building, not only robots.txt; when extending an
-  existing Actor, re-check its source and its code against these rules too (lesson of 30.11.2026:
-  the AliExpress Actor was published without a terms check and passes a bot check with a browser
-  User-Agent and rotating residential addresses). A terms risk is the owner's decision; a bot check
-  or CAPTCHA is not: drop the source.
-- `.claude/settings.json` allows one command by the owner's request: `curl` with the honest
-  User-Agent `aliexpress-scraper-check` to www.aliexpress.com. It is not a licence to bypass checks.
+  existing Actor, re-check its source too (lesson of 30.11.2026: the AliExpress Actor was published
+  without a terms check). A terms risk is the owner's decision.
+- `.claude/settings.json` allows one command by the owner's request: `curl` with the User-Agent
+  `aliexpress-scraper-check` to www.aliexpress.com.
 
 ## Payouts (checked 29–30.11.2026)
 

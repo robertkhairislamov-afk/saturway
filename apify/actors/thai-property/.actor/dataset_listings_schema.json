@@ -148,6 +148,15 @@
       "unitFloor": {
         "description": "The unit's floor from the full description on the listing's page; read only for listings in a lot whose list-page text names no floor."
       },
+      "priceUnit": {
+        "description": "What the price is for: \"total\" for sale listings, \"month\" for rentals (Dot Property shows monthly rents)."
+      },
+      "businessTakeover": {
+        "description": "Commercial listings only: true when the title offers an operating business with the premises (takeover, key money, turnkey, with tenant)."
+      },
+      "businessUses": {
+        "description": "Commercial listings only: uses the title names: restaurant, cafe, bar, massage, hotel, shop, office, warehouse."
+      },
       "tower": {
         "description": "The building of a complex the unit is in (\"A\", \"B\", \"1\", \"2\"), as the listing's title or description names it (\"Building A\", \"Tower 2\", \"Block C\"); null when it names none or two."
       },

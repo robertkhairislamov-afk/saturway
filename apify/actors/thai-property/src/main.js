@@ -5,7 +5,7 @@
 import { Actor, log } from 'apify';
 
 import { districtOf } from './areas.js';
-import { MAX_RESULTS, PAGE_SIZE, parseListPage, parseListingPage, searchUrl, towerOf } from './dotproperty.js';
+import { COMMERCIAL_TYPES, MAX_RESULTS, PAGE_SIZE, commercialFacts, parseListPage, parseListingPage, searchUrl, towerOf } from './dotproperty.js';
 import { applyHistory, dayNumber, keepAsSeen, loadHistory, rememberLots, saveHistory } from './history.js';
 import { HttpError, createHttpClient, mapLimit } from './http.js';
 import { belowMarket, ownershipOf } from './deals.js';
@@ -36,6 +36,7 @@ const input = {
   maxNewPhotoHashesPerRun: 20000,
   projectDetailsMaxAgeDays: 90,
   saveListings: true,
+  saveDescriptions: true,
   memoryName: 'thai-property-history',
   concurrency: 2,
   delayMs: 1000,
@@ -184,7 +185,7 @@ async function runSearch(search, index, { retry = false } = {}) {
     row.complete = failedPages === 0 && byKey.size >= 0.95 * (first.total ?? 0);
     const listings = [...byKey.values()].map((l) => {
       const projectName = l.project && !/^(n\/a|untitled)$/i.test(l.project) ? l.project : null;
-      return { recordType: 'listing', source: 'dotproperty', transaction: search.transaction, propertyType: search.propertyType, location: search.location, ...l, project: projectName, projectKey: projectName ? projectKey(projectName) : null, ...districtOf(l), ownership: ownershipOf(l.title, l.descriptionStart), scrapedAt };
+      return { recordType: 'listing', source: 'dotproperty', transaction: search.transaction, propertyType: search.propertyType, location: search.location, ...l, project: projectName, projectKey: projectName ? projectKey(projectName) : null, ...districtOf(l), ownership: ownershipOf(l.title, l.descriptionStart), priceUnit: search.transaction === 'rent' ? 'month' : 'total', ...(COMMERCIAL_TYPES.has(search.propertyType) ? commercialFacts(l.title) : {}), scrapedAt };
     });
     row.listings = listings.length;
 
@@ -533,7 +534,12 @@ await push(await Actor.openDataset({ alias: 'districts' }), districts);
 await push(await Actor.openDataset({ alias: 'lots' }), lots);
 await push(await Actor.openDataset({ alias: 'belowMarket' }), deals);
 await push(await Actor.openDataset({ alias: 'removed' }), removedAll.map((r) => ({ recordType: 'removed', ...r, scrapedAt })));
-if (input.saveListings) await push(await Actor.openDataset({ alias: 'listings' }), allListings.map(({ photoUrls, photoKeys, previousLotId, offMarket, ...l }) => ({ ...l, floor: floorOf(l) ?? null, tower: unitTowers[l.key] ?? towerFromList(l) })));
+if (input.saveListings) await push(await Actor.openDataset({ alias: 'listings' }), allListings.map(({ photoUrls, photoKeys, previousLotId, offMarket, ...l }) => {
+  const row = { ...l, floor: floorOf(l) ?? null, tower: unitTowers[l.key] ?? towerFromList(l) };
+  // Advertisers write phone numbers and LINE ids into descriptions: left out on request.
+  if (!input.saveDescriptions) delete row.descriptionStart;
+  return row;
+}));
 
 summary.stoppedEarlyForTimeLimit = timeWarned;
 summary.finishedAt = new Date().toISOString();

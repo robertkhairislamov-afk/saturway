@@ -6,7 +6,30 @@
 export const BASE_URL = 'https://www.dotproperty.co.th';
 export const PAGE_SIZE = 30;
 
-export const PROPERTY_TYPES = { condo: 'condos', house: 'houses', villa: 'villas', townhouse: 'townhouses' };
+export const PROPERTY_TYPES = {
+  condo: 'condos', house: 'houses', villa: 'villas', townhouse: 'townhouses',
+  // Commercial sections (together about 97% of the site's "commercial property" listings).
+  shophouse: 'shophouse', retail: 'retail-spaces', office: 'offices', hotel: 'hotels', warehouse: 'warehouses',
+};
+export const COMMERCIAL_TYPES = new Set(['shophouse', 'retail', 'office', 'hotel', 'warehouse']);
+
+// Commercial listings: an operating business offered with the premises ("takeover", "key money"),
+// and the use the title names. Read from the title only.
+const TAKEOVER = /\btake ?-?over\b|business (?:for sale|opportunity)|key ?money|turn-?key|ready to operate|with (?:tenant|business)|เซ้ง/i;
+const USES = [
+  ['restaurant', /restaurant|bistro|food|kitchen|ร้านอาหาร/i],
+  ['cafe', /\bcaf[eé]\b|coffee|bakery|กาแฟ/i],
+  ['bar', /\bbar\b|\bpub\b|night ?club|beer|lounge|go-?go/i],
+  ['massage', /massage|\bspa\b|nail|beauty|salon|นวด/i],
+  ['hotel', /hotel|guest ?house|hostel|resort|\brooms?\b|apartment building/i],
+  ['shop', /\bshop\b|store|retail|mini ?mart|showroom/i],
+  ['office', /office|co-?working|regus/i],
+  ['warehouse', /warehouse|werehouse|factory|storage|workshop/i],
+];
+export function commercialFacts(title) {
+  const text = String(title ?? '');
+  return { businessTakeover: TAKEOVER.test(text), businessUses: USES.filter(([, re]) => re.test(text)).map(([use]) => use) };
+}
 export const TRANSACTIONS = { sale: 'for-sale', rent: 'for-rent' };
 
 // The site returns at most about 10,000 results per search; deeper pages repeat earlier ones.

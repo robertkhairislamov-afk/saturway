@@ -19,20 +19,30 @@
       "title": "Property types",
       "type": "array",
       "editor": "select",
-      "description": "Types of property to read in each location.",
+      "description": "Types of property to read in each location. Commercial types (shophouse, retail space, office, hotel / resort, warehouse / factory) cover about 97% of Dot Property's commercial listings.",
       "items": {
         "type": "string",
         "enum": [
           "condo",
           "house",
           "villa",
-          "townhouse"
+          "townhouse",
+          "shophouse",
+          "retail",
+          "office",
+          "hotel",
+          "warehouse"
         ],
         "enumTitles": [
           "Condos",
           "Houses",
           "Villas",
-          "Townhouses"
+          "Townhouses",
+          "Shophouse",
+          "Retail space",
+          "Office",
+          "Hotel / resort",
+          "Warehouse / factory"
         ]
       },
       "default": [
@@ -154,6 +164,12 @@
       "title": "Save listings",
       "type": "boolean",
       "description": "Save every listing as well as the project and district figures.",
+      "default": true
+    },
+    "saveDescriptions": {
+      "title": "Save description starts",
+      "type": "boolean",
+      "description": "Keep the start of each listing's description in the listings dataset. Advertisers often write phone numbers and chat ids there; turn off to leave it out.",
       "default": true
     },
     "memoryName": {

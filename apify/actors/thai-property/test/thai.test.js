@@ -555,3 +555,12 @@ test('parseListingPage: the unit floor from the details row, not the building fl
   assert.equal(page.project.floors, 30);
   assert.equal(page.project.buildings, 2);
 });
+
+test('commercial listings: business takeover and uses from the title; search paths', async () => {
+  const { commercialFacts } = await import('../src/dotproperty.js');
+  assert.deepEqual(commercialFacts('Business Takeover Massage Shop in South Pattaya'), { businessTakeover: true, businessUses: ['massage', 'shop'] });
+  assert.deepEqual(commercialFacts('Sea-View Restaurant Business for Sale on Jomtien Beach Road'), { businessTakeover: true, businessUses: ['restaurant'] });
+  assert.deepEqual(commercialFacts('Two Adjoining Shophouses Near Pattaya Walking Street'), { businessTakeover: false, businessUses: [] });
+  assert.equal(searchUrl({ location: 'chonburi/pattaya', propertyType: 'shophouse', transaction: 'rent' }), 'https://www.dotproperty.co.th/en/shophouse-for-rent/chonburi/pattaya?sortBy=verification_at');
+  assert.equal(searchUrl({ location: 'chonburi/pattaya', propertyType: 'retail', transaction: 'sale' }), 'https://www.dotproperty.co.th/en/retail-spaces-for-sale/chonburi/pattaya?sortBy=verification_at');
+});

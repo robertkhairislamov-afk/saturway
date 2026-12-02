@@ -75,6 +75,10 @@ The owner (Mozart Standard Co., Pattaya, Thailand) runs an Apify Store portfolio
   opens in Thailand, the portfolio may pass to Robert (DTV, Wise Business freelancer account
   open) if he runs it himself; order and conditions are in PLAN.md. A monthly scheduled task
   (2nd, 14:34 Bangkok) checks Wise's Thailand pages.
+- Apify plan: **Creator plan** ($1/month billed $6 per 6 months; one-time $500 usage bonus for the
+  first 6 months plus $1 per month; extra usage goes on the next invoice; monthly cap $105 set by the
+  owner). **Other developers' Store Actors are not available on this plan** (only our own Actors and
+  Apify's universal ones): check this before proposing any Store Actor.
 - Never route payouts through another person's account (friend, intermediary, "we receive PayPal
   for you" services): Apify checks the beneficial owner; false details can forfeit the balance.
 
@@ -96,3 +100,12 @@ The owner (Mozart Standard Co., Pattaya, Thailand) runs an Apify Store portfolio
 6. Reviews offer (Apify, $20): TrustRadius rejected the review (16.11), so the reward form cannot be
    completed; do not send it.
 7. Thai property: Pattaya weekly schedule runs on Mondays with page checks.
+8. **Pattaya business map (internal use, 2.12)**: one run with the official Google Places API (New)
+   on the owner's own Google Cloud account (company, Thailand; no extra accounts for trial credits).
+   Plan at $0: count places with the free IDs-only Text Search, then a sample (≤100 places per district
+   and type: rating, review count, price level, closed) within the free 1000 requests per month; hard
+   stop at 900 paid requests; store nothing but the district report (Google's terms forbid storing
+   content; risk accepted by the owner). Pratumnak pilot first, check Billing shows $0, then the zone.
+   Waiting for the owner's "готово"; the key goes only through the secure credential form
+   (host places.googleapis.com, header X-Goog-Api-Key). Commercial Dot Property types (0.1.25) are
+   not yet in the weekly schedule: owner's "да" pending.

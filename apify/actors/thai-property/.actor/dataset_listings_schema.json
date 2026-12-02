@@ -23,7 +23,7 @@
         "description": "sale or rent."
       },
       "propertyType": {
-        "description": "condo, house, villa or townhouse."
+        "description": "condo, house, villa, townhouse, or a commercial type: shophouse, retail, office, hotel, warehouse."
       },
       "location": {
         "description": "The location searched."

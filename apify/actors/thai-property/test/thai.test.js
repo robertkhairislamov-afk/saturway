@@ -571,6 +571,7 @@ test('Phuket areas from coordinates', () => {
   assert.equal(phuketDistrict(7.818, 98.300), 'Kata');
   assert.equal(phuketDistrict(7.778, 98.305), 'Nai Harn');
   assert.equal(phuketDistrict(7.773, 98.330), 'Rawai');
+  assert.equal(phuketDistrict(7.794, 98.313), 'Nai Harn');
   assert.equal(phuketDistrict(7.950, 98.285), 'Kamala');
   assert.equal(phuketDistrict(7.975, 98.282), 'Surin');
   assert.equal(phuketDistrict(8.000, 98.300), 'Bang Tao & Laguna');

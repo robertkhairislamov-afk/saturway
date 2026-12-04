@@ -75,7 +75,7 @@ const PHUKET_WEST = [
 
 export function phuketDistrict(lat, lng) {
   if (!Number.isFinite(lat) || !Number.isFinite(lng) || !inPhuket(lat, lng)) return null;
-  if (lat < 7.800) return lng < 98.312 ? 'Nai Harn' : 'Rawai';
+  if (lat < 7.800) return lng < 98.317 ? 'Nai Harn' : 'Rawai';
   // Rawai runs north behind Kata's hills to Chalong's southern edge (Saiyuan).
   if (lat < 7.822 && lng >= 98.318 && lng < 98.375) return 'Rawai';
   // Inland of Layan (Ban Don, "East Bang Tao") is sold as Bang Tao.

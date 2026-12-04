@@ -578,6 +578,11 @@ test('Phuket areas from coordinates', () => {
   assert.equal(phuketDistrict(8.085, 98.300), 'Nai Yang');
   assert.equal(phuketDistrict(8.150, 98.300), 'Mai Khao');
   assert.equal(phuketDistrict(7.848, 98.338), 'Chalong');
+  assert.equal(phuketDistrict(7.823, 98.339), 'Chalong');
+  assert.equal(phuketDistrict(7.811, 98.329), 'Rawai');
+  assert.equal(phuketDistrict(7.819, 98.313), 'Kata');
+  assert.equal(phuketDistrict(8.022, 98.322), 'Bang Tao & Laguna');
+  assert.equal(phuketDistrict(8.030, 98.290), 'Layan');
   assert.equal(phuketDistrict(7.885, 98.390), 'Phuket Town');
   assert.equal(phuketDistrict(7.900, 98.340), 'Kathu');
   assert.equal(phuketDistrict(7.810, 98.405), 'Cape Panwa');
@@ -608,4 +613,11 @@ test('developers: one record per developer however it is written', () => {
   assert.equal(s.saleListings, 14);
   assert.equal(s.medianSalePricePerSqm, 120000);
   assert.deepEqual(s.projectList.map((p) => p.project), ['A', 'B']);
+});
+
+test('a completion year still ahead means the project is being built', () => {
+  const now = new Date('2026-12-04');
+  assert.equal(projectSegment({ construction: 'Completed (2028)', completedYear: 2028 }, now), 'off plan');
+  assert.equal(projectSegment({ completedYear: 2026 }, now), 'new');
+  assert.equal(projectSegment({ completedYear: 2015 }, now), 'resale');
 });

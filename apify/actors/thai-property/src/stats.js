@@ -78,6 +78,8 @@ export function projectSegment(info = {}, now = new Date()) {
   const construction = String(info.construction ?? '');
   if (/off ?plan|under construction|pre-?sale/i.test(construction)) return 'off plan';
   const year = info.completedYear ?? info.yearBuilt;
+  // A completion year still ahead: the building is being built, whatever the site's label says.
+  if (year && year > now.getUTCFullYear()) return 'off plan';
   if (/completed/i.test(construction) || year) {
     if (year && year >= now.getUTCFullYear() - 1) return 'new';
     return 'resale';

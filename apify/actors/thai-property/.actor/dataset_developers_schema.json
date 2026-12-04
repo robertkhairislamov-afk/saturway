@@ -1,0 +1,117 @@
+{
+  "actorSpecification": 1,
+  "fields": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "type": "object",
+    "properties": {
+      "recordType": {
+        "description": "Always \"developer\"."
+      },
+      "developer": {
+        "description": "Developer as the project pages name it."
+      },
+      "developerKey": {
+        "description": "The name in a form that is the same however agencies write it (company suffixes left out)."
+      },
+      "projects": {
+        "description": "Projects of the developer with listings in this run."
+      },
+      "projectsOffPlan": {
+        "description": "Projects under construction (off plan)."
+      },
+      "projectsNew": {
+        "description": "Projects completed in the last two years."
+      },
+      "projectsResale": {
+        "description": "Older projects."
+      },
+      "firstCompletedYear": {
+        "description": "Earliest completion year of its projects."
+      },
+      "lastCompletedYear": {
+        "description": "Latest completion year, planned years of off-plan projects included when the site gives them."
+      },
+      "offPlanCompletionYears": {
+        "description": "Planned completion years of its projects under construction, when the site gives them."
+      },
+      "districts": {
+        "description": "Districts of its projects, the most common first."
+      },
+      "saleListings": {
+        "description": "Listings for sale in its projects."
+      },
+      "rentListings": {
+        "description": "Listings for rent in its projects."
+      },
+      "medianSalePricePerSqm": {
+        "description": "Median of its projects' typical asking prices per m², in THB."
+      },
+      "projectList": {
+        "description": "Its projects: name, district, segment, completion year, floors, units and position."
+      },
+      "scrapedAt": {
+        "description": "When the record was saved."
+      }
+    },
+    "additionalProperties": true
+  },
+  "views": {
+    "overview": {
+      "title": "Developers",
+      "transformation": {
+        "fields": [
+          "developer",
+          "projects",
+          "projectsOffPlan",
+          "projectsNew",
+          "lastCompletedYear",
+          "districts",
+          "saleListings",
+          "rentListings",
+          "medianSalePricePerSqm"
+        ]
+      },
+      "display": {
+        "component": "table",
+        "properties": {
+          "developer": {
+            "label": "Developer",
+            "format": "text"
+          },
+          "projects": {
+            "label": "Projects",
+            "format": "number"
+          },
+          "projectsOffPlan": {
+            "label": "Building",
+            "format": "number"
+          },
+          "projectsNew": {
+            "label": "New",
+            "format": "number"
+          },
+          "lastCompletedYear": {
+            "label": "Latest year",
+            "format": "number"
+          },
+          "districts": {
+            "label": "Districts",
+            "format": "array"
+          },
+          "saleListings": {
+            "label": "For sale",
+            "format": "number"
+          },
+          "rentListings": {
+            "label": "For rent",
+            "format": "number"
+          },
+          "medianSalePricePerSqm": {
+            "label": "฿ per m²",
+            "format": "number"
+          }
+        }
+      }
+    }
+  }
+}

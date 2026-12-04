@@ -62,10 +62,13 @@
         "description": "Province."
       },
       "district": {
-        "description": "District: for Pattaya the tourist district from coordinates (Naklua & Wongamat, North, Central and South Pattaya, Pratumnak, Jomtien, Na Jomtien, Bang Saray, East Pattaya); in Bangkok the district (khet: Khlong Toei, Watthana, Sathon); elsewhere the subdistrict."
+        "description": "District: for Pattaya the tourist district from coordinates (Naklua & Wongamat, North, Central and South Pattaya, Pratumnak, Jomtien, Na Jomtien, Bang Saray, East Pattaya); for Phuket the area from coordinates (tourist: Mai Khao, Nai Yang, Nai Thon, Layan, Bang Tao & Laguna, Surin, Kamala, Patong, Karon, Kata, Nai Harn, Rawai; other: Chalong, Cape Panwa, Kathu, Phuket Town, Pa Khlok & Cape Yamu, Thalang); in Bangkok the district (khet: Khlong Toei, Watthana, Sathon); elsewhere the subdistrict."
+      },
+      "touristArea": {
+        "description": "Phuket only: true for the tourist areas of the west and south coast, false for the rest of the island."
       },
       "districtSource": {
-        "description": "coordinates (Pattaya districts) or listing (subdistrict)."
+        "description": "coordinates (Pattaya and Phuket areas) or listing (subdistrict)."
       },
       "latitude": {
         "description": "Latitude of the project."

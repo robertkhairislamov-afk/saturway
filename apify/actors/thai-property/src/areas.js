@@ -45,6 +45,46 @@ export function pattayaDistrict(lat, lng) {
   return 'Bang Saray';
 }
 
+// Phuket: tourist areas from coordinates. Dot Property's subdistricts are too large for a map
+// (Choeng Thale is Bang Tao, Laguna, Layan and part of Surin; Karon is Karon and Kata; Rawai is
+// Rawai and Nai Harn). The west coast is cut into bands from north to south, each up to the hills
+// behind its beach; the borders are approximate (about 500 m).
+export const PHUKET_TOURIST_DISTRICTS = [
+  'Mai Khao', 'Nai Yang', 'Nai Thon', 'Layan', 'Bang Tao & Laguna', 'Surin', 'Kamala', 'Patong',
+  'Karon', 'Kata', 'Nai Harn', 'Rawai',
+];
+// The rest of the island, named so that a map can still show it or leave it out.
+export const PHUKET_OTHER_DISTRICTS = ['Chalong', 'Cape Panwa', 'Kathu', 'Phuket Town', 'Pa Khlok & Cape Yamu', 'Thalang'];
+const TOURIST = new Set(PHUKET_TOURIST_DISTRICTS);
+
+const inPhuket = (lat, lng) => lat > 7.74 && lat < 8.21 && lng > 98.25 && lng < 98.47;
+
+// West-coast bands: [southern latitude, name, the band ends inland at this longitude].
+const PHUKET_WEST = [
+  [8.100, 'Mai Khao', 98.335],
+  [8.062, 'Nai Yang', 98.335],
+  [8.035, 'Nai Thon', 98.335],
+  [8.018, 'Layan', 98.335],
+  [7.983, 'Bang Tao & Laguna', 98.345],
+  [7.962, 'Surin', 98.315],
+  [7.925, 'Kamala', 98.310],
+  [7.870, 'Patong', 98.315],
+  [7.832, 'Karon', 98.318],
+  [7.800, 'Kata', 98.318],
+];
+
+export function phuketDistrict(lat, lng) {
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || !inPhuket(lat, lng)) return null;
+  if (lat < 7.800) return lng < 98.312 ? 'Nai Harn' : 'Rawai';
+  for (const [south, name, inland] of PHUKET_WEST) if (lat >= south) { if (lng < inland) return name; break; }
+  if (lat >= 7.970 && lng >= 98.370) return 'Pa Khlok & Cape Yamu';
+  if (lat < 7.840 && lng >= 98.375) return 'Cape Panwa';
+  if (lat >= 7.840 && lat < 7.970 && lng >= 98.365) return 'Phuket Town';
+  if (lat >= 7.875 && lat < 7.940 && lng < 98.365) return 'Kathu';
+  if (lat < 7.875 && lng < 98.375) return 'Chalong';
+  return 'Thalang';
+}
+
 const titleCase = (s) => String(s).toLowerCase().replace(/\b\p{L}/gu, (c) => c.toUpperCase());
 
 // The district a buyer would name: Pattaya's tourist districts by coordinates; in Bangkok the
@@ -53,6 +93,8 @@ const titleCase = (s) => String(s).toLowerCase().replace(/\b\p{L}/gu, (c) => c.t
 export function districtOf(listing) {
   const pattaya = pattayaDistrict(listing.latitude, listing.longitude);
   if (pattaya) return { district: pattaya, districtSource: 'coordinates' };
+  const phuket = phuketDistrict(listing.latitude, listing.longitude);
+  if (phuket) return { district: phuket, districtSource: 'coordinates', touristArea: TOURIST.has(phuket) };
   if (/bangkok/i.test(listing.province ?? '') && listing.city) return { district: titleCase(String(listing.city).replace(/-/g, ' ')), districtSource: 'listing' };
   if (listing.subdistrict) return { district: titleCase(listing.subdistrict), districtSource: 'listing' };
   return { district: null, districtSource: null };

@@ -15,7 +15,7 @@ import { applyPageChecks, keepChecks, pageCandidates, pageCheck, removedCheck } 
 import { joinProjects } from './projects.js';
 import { loadSearchState, saveSearchState } from './state.js';
 import { withEstimatedStations } from './stations.js';
-import { districtRecords, projectKey, projectRecords, projectSegment } from './stats.js';
+import { developerRecords, districtRecords, projectKey, projectRecords, projectSegment } from './stats.js';
 
 await Actor.init();
 
@@ -522,6 +522,8 @@ summary.belowMarket = deals.length;
 summary.belowMarketThaiQuota = deals.filter((d) => d.ownership === 'thai quota').length;
 summary.listingsInLots = lots.reduce((sum, lot) => sum + lot.listings, 0);
 summary.districts = districts.length;
+const developers = developerRecords(projects).map((d) => ({ ...d, scrapedAt }));
+summary.developers = developers.length;
 summary.removed = removedAll.length;
 
 // Projects go to the default dataset; districts, listings and the listings that left the market
@@ -531,6 +533,7 @@ const push = async (dataset, records) => {
 };
 await push(await Actor.openDataset(), projects);
 await push(await Actor.openDataset({ alias: 'districts' }), districts);
+await push(await Actor.openDataset({ alias: 'developers' }), developers);
 await push(await Actor.openDataset({ alias: 'lots' }), lots);
 await push(await Actor.openDataset({ alias: 'belowMarket' }), deals);
 await push(await Actor.openDataset({ alias: 'removed' }), removedAll.map((r) => ({ recordType: 'removed', ...r, scrapedAt })));

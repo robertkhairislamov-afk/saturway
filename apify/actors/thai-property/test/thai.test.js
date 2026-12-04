@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
-import { districtOf, pattayaDistrict } from '../src/areas.js';
+import { districtOf, pattayaDistrict, phuketDistrict } from '../src/areas.js';
 import { descriptionFacts, homesData, unitFloorOf, imageKey, listingKey, parseListingPage, parseListPage, searchUrl, thumbnailUrl } from '../src/dotproperty.js';
 import { applyHistory, dayNumber, keepAsSeen, loadHistory, saveHistory } from '../src/history.js';
-import { districtRecords, median, projectKey, projectRecords, projectSegment } from '../src/stats.js';
+import { developerKey, developerRecords, districtRecords, median, projectKey, projectRecords, projectSegment } from '../src/stats.js';
 
 const fixture = (name) => readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf8');
 
@@ -109,7 +109,7 @@ test('Pattaya districts from coordinates', () => {
   ];
   for (const [lat, lng, name] of cases) assert.equal(pattayaDistrict(lat, lng), name, `${lat},${lng}`);
   assert.equal(pattayaDistrict(7.89, 98.39), null);
-  assert.deepEqual(districtOf({ latitude: 7.89, longitude: 98.39, subdistrict: 'CHOENG THALE' }), { district: 'Choeng Thale', districtSource: 'listing' });
+  assert.deepEqual(districtOf({ latitude: 12.57, longitude: 99.96, subdistrict: 'NONG KAE' }), { district: 'Nong Kae', districtSource: 'listing' });
 });
 
 test('project keys join spellings of one project', () => {
@@ -563,4 +563,49 @@ test('commercial listings: business takeover and uses from the title; search pat
   assert.deepEqual(commercialFacts('Two Adjoining Shophouses Near Pattaya Walking Street'), { businessTakeover: false, businessUses: [] });
   assert.equal(searchUrl({ location: 'chonburi/pattaya', propertyType: 'shophouse', transaction: 'rent' }), 'https://www.dotproperty.co.th/en/shophouse-for-rent/chonburi/pattaya?sortBy=verification_at');
   assert.equal(searchUrl({ location: 'chonburi/pattaya', propertyType: 'retail', transaction: 'sale' }), 'https://www.dotproperty.co.th/en/retail-spaces-for-sale/chonburi/pattaya?sortBy=verification_at');
+});
+
+test('Phuket areas from coordinates', () => {
+  assert.equal(phuketDistrict(7.896, 98.296), 'Patong');
+  assert.equal(phuketDistrict(7.845, 98.296), 'Karon');
+  assert.equal(phuketDistrict(7.818, 98.300), 'Kata');
+  assert.equal(phuketDistrict(7.778, 98.305), 'Nai Harn');
+  assert.equal(phuketDistrict(7.773, 98.330), 'Rawai');
+  assert.equal(phuketDistrict(7.950, 98.285), 'Kamala');
+  assert.equal(phuketDistrict(7.975, 98.282), 'Surin');
+  assert.equal(phuketDistrict(8.000, 98.300), 'Bang Tao & Laguna');
+  assert.equal(phuketDistrict(8.030, 98.300), 'Layan');
+  assert.equal(phuketDistrict(8.085, 98.300), 'Nai Yang');
+  assert.equal(phuketDistrict(8.150, 98.300), 'Mai Khao');
+  assert.equal(phuketDistrict(7.848, 98.338), 'Chalong');
+  assert.equal(phuketDistrict(7.885, 98.390), 'Phuket Town');
+  assert.equal(phuketDistrict(7.900, 98.340), 'Kathu');
+  assert.equal(phuketDistrict(7.810, 98.405), 'Cape Panwa');
+  assert.equal(phuketDistrict(8.010, 98.420), 'Pa Khlok & Cape Yamu');
+  assert.equal(phuketDistrict(8.040, 98.360), 'Thalang');
+  assert.equal(phuketDistrict(12.93, 100.88), null);
+  assert.deepEqual(districtOf({ latitude: 7.896, longitude: 98.296 }), { district: 'Patong', districtSource: 'coordinates', touristArea: true });
+  assert.equal(districtOf({ latitude: 7.885, longitude: 98.390 }).touristArea, false);
+  assert.equal(districtOf({ latitude: 12.93, longitude: 100.88 }).touristArea, undefined);
+});
+
+test('developers: one record per developer however it is written', () => {
+  assert.equal(developerKey('Sansiri Public Company Limited'), developerKey('SANSIRI PCL'));
+  assert.equal(developerKey('Origin Property Co., Ltd.'), 'origin property');
+  const rows = developerRecords([
+    { project: 'A', developer: 'Sansiri PCL', district: 'Patong', segment: 'off plan', completedYear: 2028, saleListings: 10, rentListings: 0, medianSalePricePerSqm: 150000 },
+    { project: 'B', developer: 'Sansiri Public Company Limited', district: 'Kata', segment: 'resale', completedYear: 2015, saleListings: 4, rentListings: 6, medianSalePricePerSqm: 90000 },
+    { project: 'C', developer: 'Other Co., Ltd.', district: 'Patong', segment: 'resale', completedYear: 2010, saleListings: 1, rentListings: 1 },
+    { project: 'D', developer: null, district: 'Patong' },
+  ]);
+  assert.equal(rows.length, 2);
+  const [s] = rows;
+  assert.equal(s.projects, 2);
+  assert.equal(s.projectsOffPlan, 1);
+  assert.deepEqual(s.offPlanCompletionYears, [2028]);
+  assert.equal(s.firstCompletedYear, 2015);
+  assert.equal(s.lastCompletedYear, 2028);
+  assert.equal(s.saleListings, 14);
+  assert.equal(s.medianSalePricePerSqm, 120000);
+  assert.deepEqual(s.projectList.map((p) => p.project), ['A', 'B']);
 });

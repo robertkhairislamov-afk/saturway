@@ -151,6 +151,7 @@ export function districtRecords(listings, { removedByDistrict = {} } = {}) {
         recordType: 'district',
         district,
         segment,
+        ...(items[0].touristArea != null ? { touristArea: items[0].touristArea } : {}),
         city: mostCommon(part.map((l) => l.city)),
         projects: new Set(part.map((l) => l.projectKey).filter(Boolean)).size,
         ...summarize(part),
@@ -161,4 +162,44 @@ export function districtRecords(listings, { removedByDistrict = {} } = {}) {
   const order = { all: 0, resale: 1, 'new & off plan': 2 };
   const size = new Map(rows.filter((r) => r.segment === 'all').map((r) => [r.district, r.saleListings]));
   return rows.sort((a, b) => size.get(b.district) - size.get(a.district) || order[a.segment] - order[b.segment]);
+}
+
+// A developer's name the same way however agencies write it: "Sansiri PCL", "Sansiri Public Company
+// Limited" and "SANSIRI" are one developer.
+export const developerKey = (name) => String(name ?? '')
+  .normalize('NFKD').replace(/\p{M}+/gu, '').toLowerCase()
+  .replace(/&/g, ' and ')
+  .replace(/\b(public company limited|company limited|co\.?,? ?ltd\.?|ltd\.?|pcl|plc|limited|inc\.?|corporation|corp\.?)(?=\W|$)/g, ' ')
+  .replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+
+// One record per developer from the project records: how many projects it has, how many are being
+// built or were completed in the last two years, the years and districts, and its listings.
+export function developerRecords(projects) {
+  const rows = [];
+  for (const [key, items] of groupBy(projects, (p) => developerKey(p.developer)).entries()) {
+    const years = (segment) => [...new Set(items.filter((p) => !segment || p.segment === segment).map((p) => p.completedYear).filter(Number.isFinite))].sort((a, b) => a - b);
+    const all = years();
+    const districtCounts = new Map();
+    for (const p of items) if (p.district) districtCounts.set(p.district, (districtCounts.get(p.district) ?? 0) + 1);
+    rows.push({
+      recordType: 'developer',
+      developer: mostCommon(items.map((p) => p.developer)),
+      developerKey: key,
+      projects: items.length,
+      projectsOffPlan: items.filter((p) => p.segment === 'off plan').length,
+      projectsNew: items.filter((p) => p.segment === 'new').length,
+      projectsResale: items.filter((p) => p.segment === 'resale').length,
+      firstCompletedYear: all[0] ?? null,
+      lastCompletedYear: all.at(-1) ?? null,
+      offPlanCompletionYears: years('off plan'),
+      districts: [...districtCounts.entries()].sort((a, b) => b[1] - a[1]).map(([d]) => d),
+      saleListings: items.reduce((n, p) => n + (p.saleListings ?? 0), 0),
+      rentListings: items.reduce((n, p) => n + (p.rentListings ?? 0), 0),
+      medianSalePricePerSqm: round(median(items.map((p) => p.medianSalePricePerSqm)), 10),
+      projectList: items
+        .map((p) => ({ project: p.project, district: p.district, segment: p.segment, completedYear: p.completedYear, floors: p.floors, units: p.units, latitude: p.latitude, longitude: p.longitude }))
+        .sort((a, b) => (b.completedYear ?? 0) - (a.completedYear ?? 0)),
+    });
+  }
+  return rows.sort((a, b) => b.projectsOffPlan + b.projectsNew - (a.projectsOffPlan + a.projectsNew) || b.projects - a.projects);
 }

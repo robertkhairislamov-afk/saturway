@@ -26,6 +26,12 @@
       "description": "Market figures per district.",
       "template": "{{storages.datasets.districts.apiUrl}}/items?view=overview"
     },
+    "developers": {
+      "type": "string",
+      "title": "Developers",
+      "description": "Projects per developer: how many are being built or were completed in the last two years, completion years and districts.",
+      "template": "{{storages.datasets.developers.apiUrl}}/items?view=overview"
+    },
     "listings": {
       "type": "string",
       "title": "Listings",

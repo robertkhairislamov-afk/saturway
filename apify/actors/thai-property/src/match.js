@@ -5,7 +5,7 @@
 
 import { descriptionFacts } from './dotproperty.js';
 import { freshnessOf } from './history.js';
-import { hammingDistance, shortPhotoId } from './photos.js';
+import { cdnPhotoPath, hammingDistance, shortPhotoId } from './photos.js';
 
 // A photo in this many listings of a project, or in listings of different layouts, is a render or
 // a photo of the common areas: it says nothing about which unit it is.
@@ -24,7 +24,7 @@ const MAX_PRICE_RATIO = { strong: 1.6, single: 1.4 };
 const SEGMENTS_WITHOUT_LOTS = new Set(['new', 'off plan']);
 
 // The file's fingerprint: the sha256 at the end of the image key.
-export const photoId = (key) => String(key ?? '').split('/').pop().replace(/\.\w+$/, '') || null;
+export const photoId = (key) => (cdnPhotoPath(key) ?? String(key ?? '').split('/').pop()).replace(/\.\w+$/, '') || null;
 
 // "PropertyScout ID …", "FazWaz Ref …", "--- Pattaya Realty ---": the advertiser's signature at the
 // start of the description, when there is one.

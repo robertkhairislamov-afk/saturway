@@ -3,18 +3,31 @@
 // 64×48 thumbnail from the image service (about 8 KB) and reduced to a 64-bit difference hash:
 // near-identical pictures differ in a few bits, different pictures in about half of them.
 
+import { createHash } from 'node:crypto';
 import jpeg from 'jpeg-js';
 
 const BUCKET = 'prd-lifullconnect-backend-b2b-images';
 
+// FazWaz's own photo service (about half of Phuket's listings, a seventh of Pattaya's): signed
+// links for a few fixed sizes, so the link itself is the photo's key; the path after the size names
+// the file ("unit/891310/3.jpeg"). Asked for image/*, it sends JPEG.
+const CDN_PHOTO = /^https:\/\/cdn\.fazwaz\.com\/wbr\/[^/]+\/\d+x\d+\/(.+)$/;
+export const cdnPhotoPath = (key) => String(key ?? '').match(CDN_PHOTO)?.[1] ?? null;
+
 export function thumbnailForKey(key, width = 64, height = 48) {
+  if (cdnPhotoPath(key)) return key;
   // toFormat: some originals are WebP or PNG, and the thumbnail keeps the original format otherwise.
   const cfg = { bucket: BUCKET, key, edits: { resize: { width, height, fit: 'cover' }, toFormat: 'jpeg' } };
   return `https://img.fazwaz.com/${Buffer.from(JSON.stringify(cfg)).toString('base64')}`;
 }
 
-// The short ID a photo hash is stored under: the start of the file's sha256.
-export const shortPhotoId = (key) => String(key ?? '').split('/').pop().replace(/\.\w+$/, '').slice(0, 16);
+// The short ID a photo hash is stored under: the start of the file's sha256 (for the FazWaz service,
+// of the file's path, whose names repeat between units: "1.jpeg").
+export function shortPhotoId(key) {
+  const path = cdnPhotoPath(key);
+  if (path) return createHash('sha256').update(path).digest('hex').slice(0, 16);
+  return String(key ?? '').split('/').pop().replace(/\.\w+$/, '').slice(0, 16);
+}
 
 // Difference hash of RGBA pixels: grey levels averaged into a 9×8 grid, then each cell compared with
 // its right neighbour. Returned as 16 hex characters.

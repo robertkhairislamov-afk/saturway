@@ -3,6 +3,7 @@
 // and one card per listing with size, bathrooms and price per m². A listing page adds the photo
 // gallery, the full description, the basic information table and the project details.
 
+import { cdnPhotoPath } from './photos.js';
 export const BASE_URL = 'https://www.dotproperty.co.th';
 export const PAGE_SIZE = 30;
 
@@ -80,7 +81,10 @@ export const listingKey = (url) => String(url).split('?')[0].split('_').pop();
 
 // The photo file behind an img.fazwaz.com link: the service encodes {bucket, key, edits} as base64,
 // and the key ends with the file's sha256.
+// For FazWaz's own service (cdn.fazwaz.com) the file's path: "unit/891310/3.jpeg".
 export function imageKey(url) {
+  const path = cdnPhotoPath(url);
+  if (path) return path;
   try {
     const b64 = String(url).split('/').pop();
     const cfg = JSON.parse(Buffer.from(b64, 'base64').toString('utf8'));
@@ -89,6 +93,10 @@ export function imageKey(url) {
     return null;
   }
 }
+
+// The key a photo is compared and fetched by: the file key on img.fazwaz.com, the whole signed link
+// on cdn.fazwaz.com (its sizes cannot be changed).
+export const photoKey = (url) => (cdnPhotoPath(url) ? String(url) : imageKey(url));
 
 // A small version of a photo, for comparing pictures: the same link with a resize edit.
 export function thumbnailUrl(url, width = 64, height = 48) {
@@ -211,7 +219,7 @@ export function parseListPage(html) {
       verifiedAt: home.verifiedAt ?? null,
       photoCount: home.album?.length ?? null,
       photoUrls: home.album ?? [],
-      photoKeys: (home.album ?? []).map(imageKey).filter(Boolean),
+      photoKeys: (home.album ?? []).map(photoKey).filter(Boolean),
     };
   });
   return { total: list.numberOfItems ?? null, listings };

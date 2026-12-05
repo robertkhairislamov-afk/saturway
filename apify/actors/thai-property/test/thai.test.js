@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 import { districtOf, pattayaDistrict, phuketDistrict } from '../src/areas.js';
-import { descriptionFacts, homesData, unitFloorOf, imageKey, listingKey, parseListingPage, parseListPage, searchUrl, thumbnailUrl } from '../src/dotproperty.js';
+import { descriptionFacts, homesData, unitFloorOf, imageKey, photoKey, listingKey, parseListingPage, parseListPage, searchUrl, thumbnailUrl } from '../src/dotproperty.js';
 import { applyHistory, dayNumber, keepAsSeen, loadHistory, saveHistory } from '../src/history.js';
 import { developerKey, developerRecords, districtRecords, median, projectKey, projectRecords, projectSegment } from '../src/stats.js';
 
@@ -73,6 +73,31 @@ test('image keys and thumbnails', () => {
   assert.deepEqual(small.edits, { resize: { width: 64, height: 48, fit: 'cover' } });
   assert.equal(imageKey('not a link'), null);
   assert.equal(listingKey('https://x/en/ads/a-b-c_12ab-34?x=1'), '12ab-34');
+});
+
+test('photos on FazWaz\'s own service (cdn.fazwaz.com)', () => {
+  const big = 'https://cdn.fazwaz.com/wbr/QgTku7AflYocvTdi-YEaA3T8Ack/576x384/unit/891310/3.jpeg';
+  const small = 'https://cdn.fazwaz.com/wbr/SStpFIGWDTaWEeyyJbq2gXznI9E/374x249/unit/891310/3.jpeg';
+  assert.equal(imageKey(big), 'unit/891310/3.jpeg');
+  assert.equal(photoKey(big), big);
+  assert.equal(thumbnailForKey(big), big);
+  // One file in two sizes is one photo; "3.jpeg" of another unit is another.
+  assert.equal(shortPhotoId(big), shortPhotoId(small));
+  assert.match(shortPhotoId(big), /^[0-9a-f]{16}$/);
+  assert.notEqual(shortPhotoId(big), shortPhotoId('https://cdn.fazwaz.com/wbr/x/576x384/unit/5/3.jpeg'));
+  assert.equal(photoId(big), 'unit/891310/3');
+  assert.notEqual(photoId(big), photoId('https://cdn.fazwaz.com/wbr/x/576x384/unit/5/3.jpeg'));
+  const img = 'https://img.fazwaz.com/' + Buffer.from(JSON.stringify({ bucket: 'b', key: 'ingester/x/abc.jpeg' })).toString('base64');
+  assert.equal(photoKey(img), 'ingester/x/abc.jpeg');
+});
+
+test('lots: FazWaz photo files of the same name in two units are not a shared photo', () => {
+  const cdn = (u, f) => `https://cdn.fazwaz.com/wbr/s${u}${f}/576x384/unit/${u}/${f}.jpeg`;
+  const listings = [unit('a', { photoKeys: [cdn(1, 1), cdn(1, 2)] }), unit('b', { photoKeys: [cdn(2, 1), cdn(2, 2)] })];
+  assert.equal(findLots(listings).lots.length, 0);
+  // The same picture (near-equal hashes) in both is.
+  const photoHashes = new Map([[shortPhotoId(cdn(1, 1)), '0f0f0f0f0f0f0f0f'], [shortPhotoId(cdn(2, 1)), '0f0f0f0f0f0f0f0e']]);
+  assert.equal(findLots(listings, { photoHashes }).lots.length, 1);
 });
 
 test('description facts: quota, floor and view', () => {

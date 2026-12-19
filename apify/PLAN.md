@@ -1320,3 +1320,9 @@ Google Play, Lever, Ashby, Greenhouse и Google News пока дальше пе�
 - Расписание pattaya-condos-weekly (SQESovA1ZJPLWbSKW): действие теперь RUN_ACTOR_TASK → эта задача; cron «13 2 * * 1» Asia/Bangkok без изменений, nextRunAt 2026-12-20T19:13:00Z.
 - Вебхук `V2Bi0LyYNnIvl2Jdz`: condition actorTaskId = задача (не актор: Пхукет, пилоты и проверки на сайт не идут), только ACTOR.RUN.SUCCEEDED, https://mozartstandard.com/api/market/webhook, payload {eventType, eventData, createdAt}, заголовок X-Market-Secret (секрет от владельца файлом, в чат/репозиторий не попадал), doNotRetry false, idempotencyKey mozart-site-pattaya-weekly. Test через API (/webhooks/{id}/test, актор не запускался): с заглушкой 401 unauthorized, с секретом **400 invalid_payload** — секрет принят.
 - Не трогали: коммерция (отдельная задача без вебхука сайта, по решению 13.12 — ещё не создана), Пхукет (вебхук после решения о еженедельном сборе).
+
+### Airbnb-актор для карты рынка — разбор 19.12 (запрос сессии сайта)
+
+- **Не делаем, два стоп-фактора.** (1) robots.txt Airbnb 19.12: `ClaudeBot` — `Disallow: /`, `anthropic-ai` — закрыты `/rooms/` и поиск `/s/`, открыт только `/calendar/ical/` (ссылки iCal есть только у хозяев). Наше правило — соблюдать запреты для Claude/Anthropic, в том числе через чужой актор. (2) Creator plan не запускает чужие акторы Store («Your current plan does not support running public Actors», 26.10), а схема сессии сайта строится на openclawai/kestrel. Ни одного запуска не было.
+- **Замена для обсуждения с владельцем:** официальный AirROI API (robots.txt `Allow: /`; с их страницы 19.12: от $0.01 за вызов, $10 стартовых кредитов, без подписки). Не проверено: условия показа данных на публичном сайте, оплата для тайской компании, какие поля по объявлению (загрузка, ночь) и сколько вызовов на Паттайю и Пхукет.
+- Токен Apify в окружении сессии 19.12 недействителен (`token is not valid`) — нужен новый через форму, если будут запуски.

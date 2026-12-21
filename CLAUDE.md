@@ -111,7 +111,7 @@ The owner (Mozart Standard Co., Pattaya, Thailand) runs an Apify Store portfolio
    not yet in the weekly schedule: owner's "да" pending.
 9. **All-in-One Jobs: one code line again (21.12).** Version 0.4 (another session, 10–15.12, never in
    git) was merged into `apify/actors/ats-jobs` and deployed as version 0.1 build 0.1.46 (`latest`),
-   with a fix: LinkedIn's empty end-of-results page counts as the end, not a block. Store users still
-   get the default build tag `no-jobstreet` (0.4.2) until the default is switched to `latest`
-   (owner's approval). Deploy All-in-One only from `ats-jobs`; the other job Actors get the new shared
+   with a fix: LinkedIn's empty end-of-results page counts as the end, not a block. The default build
+   is `latest` again (owner's approval, 21.12); tags `no-jobstreet`, `stability-check` and
+   `qa-all-in-one` (versions 0.2–0.4) are left unused. Deploy All-in-One only from `ats-jobs`; the other job Actors get the new shared
    core (`src/core/http.js`, `run.js`) on their next deploy.

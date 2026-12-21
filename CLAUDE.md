@@ -109,3 +109,8 @@ The owner (Mozart Standard Co., Pattaya, Thailand) runs an Apify Store portfolio
    Waiting for the owner's "готово"; the key goes only through the secure credential form
    (host places.googleapis.com, header X-Goog-Api-Key). Commercial Dot Property types (0.1.25) are
    not yet in the weekly schedule: owner's "да" pending.
+9. **All-in-One Jobs: two code lines (21.12).** Store users run the default build tag `no-jobstreet`
+   (version 0.4, build 0.4.2, made 10–15.12 by another session; its code is not in git). Version 0.1
+   (`latest`, 0.1.45, Jobstreet removed) comes from `apify/actors/ats-jobs` and is not the default. Do
+   not change the default build or deploy All-in-One until the other session's code is in git and merged
+   with `ats-jobs`.

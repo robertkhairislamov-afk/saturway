@@ -178,20 +178,25 @@ test('linkedin: pages are read from new addresses until an empty page', async ()
   const jobs = await listAll(linkedin.parseCompany('python'), http);
   assert.equal(jobs.length, 3);
   assert.ok(jobs.every((job) => job.partial && job.card));
-  assert.ok(http.requests.every(({ options }) => options.rotate === true && options.accept === linkedin.hasJobs));
+  assert.ok(http.requests.every(({ options }) => options.rotate === true && typeof options.accept === 'function'));
+  // LinkedIn's empty document after the last job ends the search; a page with content but no jobs does not.
+  assert.equal(linkedin.endOfResults(EMPTY), true);
+  assert.equal(linkedin.endOfResults('<html><body>Sign in to see more jobs</body></html>'), false);
 });
 
-test('linkedin: a page LinkedIn keeps refusing ends the search, keeping the jobs found before it', async () => {
+test('linkedin: a page LinkedIn keeps refusing fails the search after the jobs found are passed on', async () => {
   const limited = () => Object.assign(new Error('HTTP 429'), { status: 429 });
   const pageFor = (url) => {
     const start = Number(url.searchParams.get('start'));
-    return start === 20 ? limited() : cardsHtml([start + 1, start + 2]);
+    return start === 20 ? limited() : start >= 40 ? EMPTY : cardsHtml([start + 1, start + 2]);
   };
-  const warnings = [];
-  const jobs = await listAll(linkedin.parseCompany('python'), fakeHttp(pageFor), { ...quietLog, warning: (text) => warnings.push(text) });
-  assert.deepEqual(jobs.map((job) => job.jobId), ['1', '2', '11', '12']);
-  assert.match(warnings[0], /kept limiting requests after 4 jobs \(HTTP 429\); keeping the jobs found so far/);
-  // With nothing found yet, the search fails as before.
+  // The jobs read before the error reach the run (which keeps them); the search itself reports the error.
+  const jobs = [];
+  await assert.rejects(async () => {
+    for await (const page of linkedin.listJobs(linkedin.parseCompany('python'), { http: fakeHttp(pageFor), log: quietLog })) jobs.push(...page);
+  }, /HTTP 429/);
+  assert.deepEqual(jobs.map((job) => job.jobId), ['1', '2', '11', '12', '31', '32']);
+  // With nothing found, the search fails too.
   await assert.rejects(() => listAll(linkedin.parseCompany('python'), fakeHttp(limited)), /HTTP 429/);
 });
 

@@ -153,9 +153,11 @@ function salaryOf(raw) {
   return fixed && makeSalary({ ...fixed, currency: raw.salary_currency, source: 'listing' });
 }
 
-export function toJob(raw, details = null) {
+export function toJob(raw, details = null, countries = []) {
   const job = details ?? {};
-  const offices = job.offices ?? raw.offices ?? (raw.office ? [raw.office] : []);
+  const offices = job.offices?.length ? job.offices : raw.offices?.length ? raw.offices : raw.office ? [raw.office] : [];
+  // Show the office in the searched country first, while keeping every listed location.
+  const primary = offices.find(o => countries.includes(o?.country_code?.toUpperCase())) ?? offices[0];
   const profession = job.profession?.sub_category_name?.en ?? job.profession?.category_name?.en ?? null;
   const missions = Array.isArray(job.key_missions) && job.key_missions.length > 0
     ? `<h3>Key missions</h3><ul>${job.key_missions.map((mission) => `<li>${escapeHtml(mission)}</li>`).join('')}</ul>`
@@ -172,7 +174,7 @@ export function toJob(raw, details = null) {
       requisitionId: raw.wk_reference ?? null,
       title: raw.name ?? job.name,
       department: profession,
-      location: placeOf(offices[0]),
+      location: placeOf(primary),
       locations: offices.map(placeOf),
       remote: (job.remote ?? raw.remote) === 'fulltime',
       workplaceType: WORKPLACE[job.remote ?? raw.remote] ?? null,
@@ -220,11 +222,12 @@ function toPartialJob(raw) {
 }
 
 export async function completeJob(partial, source, { http, includeDescription }) {
-  if (!includeDescription) return toJob(partial.raw);
+  const countries = source.filters?.countries ?? [];
+  if (!includeDescription) return toJob(partial.raw, null, countries);
   const { organization, slug } = partial.raw;
   try {
     const data = await http.getJson(`${API}/organizations/${encodeURIComponent(organization.slug)}/jobs/${encodeURIComponent(slug)}`);
-    return toJob(partial.raw, data?.job ?? null);
+    return toJob(partial.raw, data?.job ?? null, countries);
   } catch (error) {
     // The job was closed after the search listed it.
     if (error.status === 404 || error.status === 410) return null;

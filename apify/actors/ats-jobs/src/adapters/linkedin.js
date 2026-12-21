@@ -380,37 +380,43 @@ export function stateSearches(params) {
 // search page gets enough tries that one refused page rarely ends a search.
 const SEARCH_PAGE_TRIES = 8;
 
+export const endOfResults = (html) => !String(html ?? '').replace(/<!DOCTYPE html>|<!--[\s\S]*?-->|\s+/gi, '');
+
 async function loadPage(http, params, start) {
-  try {
-    return parseSearchPage(await http.getText(searchUrl(params, start), { rotate: true, accept: hasJobs, retries: SEARCH_PAGE_TRIES }));
-  } catch (error) {
-    // Still empty from several addresses: the search has no more jobs.
-    if (error.blocked) return [];
-    throw error;
-  }
+  // After the last job LinkedIn answers with an empty document ("<!DOCTYPE html><!---->"): that is
+  // the end of the search, not a block. A sign-in wall or an error page has content and is retried.
+  const accept = html => hasJobs(html) || /no-results|no jobs found|no matching jobs/i.test(html)
+    || (start > 0 && endOfResults(html));
+  const html = await http.getText(searchUrl(params, start), { rotate: true, accept, retries: SEARCH_PAGE_TRIES });
+  return parseSearchPage(html);
 }
 
 async function* searchPages(source, params, context, seen, label = source.id) {
   const { http, log } = context;
   const known = knownFrom(params);
   let reachedLimit = false;
-  batches: for (let first = 0; first <= MAX_START; first += PAGE_SIZE * PAGE_BATCH) {
+  batches: for (let first = 0; first <= MAX_START;) {
     const starts = [];
-    for (let start = first; start <= MAX_START && starts.length < PAGE_BATCH; start += PAGE_SIZE) starts.push(start);
+    const count = Math.min(PAGE_BATCH, Math.ceil((context.remaining?.() ?? Infinity) / PAGE_SIZE));
+    if (count <= 0) return;
+    for (let start = first; start <= MAX_START && starts.length < count; start += PAGE_SIZE) starts.push(start);
+    first += starts.length * PAGE_SIZE;
     const pages = await Promise.allSettled(starts.map((start) => loadPage(http, params, start)));
+    let failure;
+    let ended = false;
     for (const [index, page] of pages.entries()) {
-      // A page LinkedIn kept refusing ends the search, but the jobs found before it are kept.
-      // With nothing found yet, or when the run is already full, the error stands.
       if (page.status === 'rejected') {
-        if (page.reason?.stopped || seen.size === 0) throw page.reason;
-        log.warning(`${label}: LinkedIn kept limiting requests after ${seen.size} jobs (${page.reason?.message}); keeping the jobs found so far.`);
-        return;
+        if (page.reason?.stopped) throw page.reason;
+        if (!ended) failure ??= page.reason;
+        continue;
       }
       const cards = page.value;
-      if (cards.length === 0) break batches;
+      if (cards.length === 0) { ended = true; continue; }
       if (starts[index] === MAX_START) reachedLimit = true;
       yield cards.filter((card) => !seen.has(card.jobId) && seen.add(card.jobId)).map((card) => toPartialJob(card, known));
     }
+    if (failure) throw failure;
+    if (ended) break batches;
   }
   if (!reachedLimit) return;
   const limit = (MAX_START + PAGE_SIZE).toLocaleString('en-US');
@@ -418,6 +424,7 @@ async function* searchPages(source, params, context, seen, label = source.id) {
   // 51 more searches could mean thousands of pages for a few matching jobs.
   const states = pageFilter(params) ? null : stateSearches(params);
   if (!states) {
+    source.coverageLimited = true;
     log.warning(`${label}: LinkedIn lists at most ${limit} jobs per search. Search by region or city, or use "Posted in the last days", to get the rest.`);
     return;
   }

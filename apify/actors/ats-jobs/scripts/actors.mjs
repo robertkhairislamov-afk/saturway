@@ -1594,8 +1594,9 @@ function multiInputSchema() {
         title: 'Job sites',
         type: 'array',
         editor: 'select',
-        description: 'Search only these sites. Leave empty for every site that covers your countries.',
-        items: { type: 'string', enum: boards.map(([site]) => site), enumTitles: boards.map(([, board]) => board.label) },
+        description: 'Search only these sites. Leave empty for every site that covers your countries. Older tasks that selected Jobstreet now use Indeed and LinkedIn in the same countries.',
+        // Suggested, not a strict list: saved tasks that still name "jobstreet" must pass the input check.
+        items: { type: 'string', enumSuggestedValues: boards.map(([site]) => site), enumTitles: boards.map(([, board]) => board.label) },
       },
       companies: {
         title: 'Company career sites',

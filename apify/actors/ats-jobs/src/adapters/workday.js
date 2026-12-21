@@ -20,7 +20,7 @@ export const proxyFallback = true;
 export const limitNotice = 'Workday is limiting requests from this server';
 
 const PAGE_SIZE = 20;
-const PAGE_CONCURRENCY = 5;
+const requestOptions = { respectSiteLimit: true, retries: 3 };
 const MAX_RESULTS = 2000;
 const MAX_SPLIT_DEPTH = 3;
 const LOCALE = /^[a-z]{2}(?:-[A-Za-z]{2,4})?$/;
@@ -142,12 +142,12 @@ export function toJob(info, partial, company) {
 export async function completeJob(partial, company, { http }) {
   let data;
   try {
-    data = await http.getJson(`${company.apiBase}${partial.externalPath}`);
+    data = await http.getJson(`${company.apiBase}${partial.externalPath}`, requestOptions);
   } catch (error) {
     if (error.status === 404 || error.status === 410) return null;
     throw error;
   }
-  if (!data?.jobPostingInfo) return null;
+  if (!data?.jobPostingInfo) throw new Error('Invalid Workday job detail response.');
   // The first job names the company for the whole run.
   company.companyName ??= companyNameOf(company.tenant, data.hiringOrganization?.name);
   return toJob(data.jobPostingInfo, partial, company);
@@ -195,7 +195,15 @@ export function chooseSplit(facets, appliedFacets = {}) {
 
 async function* search(company, context, searchText, appliedFacets, depth) {
   const { http, log } = context;
-  const fetchPage = (offset) => http.postJson(`${company.apiBase}/jobs`, { appliedFacets, limit: PAGE_SIZE, offset, searchText });
+  const fetchPage = async (offset) => {
+    const page = await http.postJson(`${company.apiBase}/jobs`, { appliedFacets, limit: PAGE_SIZE, offset, searchText }, requestOptions);
+    if (!Array.isArray(page?.jobPostings) || (offset === 0 && (!Number.isInteger(page.total) || page.total < page.jobPostings.length))
+      || page.jobPostings.some(job => !job?.title || !job.externalPath?.startsWith('/'))) {
+      throw new Error('Invalid Workday listing response.');
+    }
+    if ((offset || page.total > 0) && !page.jobPostings.length) throw new Error('Workday listing stopped before the reported total.');
+    return page;
+  };
   const first = await fetchPage(0);
   const total = Number(first?.total) || 0;
   // The board's own count (with the filters of its link), for the company summary; Workday counts
@@ -206,6 +214,7 @@ async function* search(company, context, searchText, appliedFacets, depth) {
   if (total >= MAX_RESULTS && limit >= MAX_RESULTS) {
     const split = depth < MAX_SPLIT_DEPTH ? chooseSplit(first.facets, appliedFacets) : null;
     if (split) {
+      yield first.jobPostings.map(toPartialJob);
       log.info(`${company.id}: over ${MAX_RESULTS} jobs${searchText ? ` for "${searchText}"` : ''}; Workday lists at most ${MAX_RESULTS} per search, so searching each ${split.descriptor ?? split.parameter} separately (${split.values.length}).`);
       for (const value of split.values) {
         yield* search(company, context, searchText, { ...appliedFacets, [split.parameter]: [value.id] }, depth + 1);
@@ -213,18 +222,12 @@ async function* search(company, context, searchText, appliedFacets, depth) {
       return;
     }
     log.warning(`${company.id}: Workday lists at most ${MAX_RESULTS} jobs per search and this search cannot be split further; some jobs may be missing.`);
+    company.coverageLimited = true;
   }
   yield (first?.jobPostings ?? []).map(toPartialJob);
-  // The remaining pages are known from the total, so a few are loaded at once.
-  const offsets = [];
-  for (let offset = PAGE_SIZE; offset < Math.min(total, MAX_RESULTS, limit); offset += PAGE_SIZE) offsets.push(offset);
-  for (let start = 0; start < offsets.length; start += PAGE_CONCURRENCY) {
-    const pages = await Promise.all(offsets.slice(start, start + PAGE_CONCURRENCY).map(fetchPage));
-    for (const page of pages) {
-      const postings = page?.jobPostings ?? [];
-      if (postings.length === 0) return;
-      yield postings.map(toPartialJob);
-    }
+  for (let offset = PAGE_SIZE; offset < Math.min(total, MAX_RESULTS, limit); offset += PAGE_SIZE) {
+    const page = await fetchPage(offset);
+    yield page.jobPostings.map(toPartialJob);
   }
 }
 

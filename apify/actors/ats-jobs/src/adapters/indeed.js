@@ -343,6 +343,9 @@ export function combinations(groups) {
 async function* readRound(search, context, codes, window, round) {
   const { http, includeDescription = true, now } = context;
   const query = searchQuery({ what: search.what, where: search.where, description: includeDescription });
+  const cursors = new Set();
+  const ids = new Set();
+  let repeats = 0;
   let cursor = null;
   do {
     const variables = { limit: PAGE_SIZE, cursor, filters: filtersOf(search, codes, window) };
@@ -353,14 +356,21 @@ async function* readRound(search, context, codes, window, round) {
     const data = await http.postJson(API, { query, variables }, { headers, retries: 4, datacenter: true });
     if (data?.errors?.length) throw new Error(`Indeed did not run the search: ${data.errors[0].message}`);
     const result = data?.data?.jobSearch;
-    const jobs = (result?.results ?? []).map((item) => item?.job).filter((job) => job?.key);
-    round.count += jobs.length;
+    if (!Array.isArray(result?.results)) throw new Error('Invalid Indeed search response: missing results.');
+    if (!result.results.length) break;
+    const jobs = result.results.map((item) => item?.job).filter((job) => job?.key);
+    if (!jobs.length) throw new Error('Invalid Indeed search response: missing job identifiers.');
+    const fresh = jobs.filter(job => !ids.has(job.key) && ids.add(job.key));
+    repeats = fresh.length ? 0 : repeats + 1;
+    if (repeats >= 2) throw new Error('Indeed repeated the same job results. Stopping this search.');
+    round.count += fresh.length;
     for (const job of jobs) {
       if (job.dateOnIndeed) round.oldest = Math.max(round.oldest ?? 0, (now - job.dateOnIndeed) / HOUR_MS);
     }
-    if (jobs.length === 0) break;
-    yield jobs.map((job) => toJob(job, search.country));
+    if (fresh.length) yield fresh.map((job) => toJob(job, search.country));
     cursor = result?.pageInfo?.nextCursor ?? null;
+    if (cursor && cursors.has(cursor)) throw new Error('Indeed repeated a page cursor. Stopping this search.');
+    if (cursor) cursors.add(cursor);
   } while (cursor);
 }
 
@@ -382,6 +392,7 @@ export async function* listJobs(search, context) {
       }
       // The next round starts at the hour of the oldest job read; the jobs read twice are skipped.
       const next = Math.floor(round.oldest);
+      if (from > 0 && next < from) throw new Error('Indeed repeated results outside the requested date window.');
       from = next > from ? next : from + 1;
       if (oldest != null && from >= oldest) break;
     }

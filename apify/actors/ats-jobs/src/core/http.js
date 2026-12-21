@@ -4,6 +4,7 @@
 // replaced as soon as the site limits or blocks it. Sites that refuse the Apify platform's own
 // addresses (Indeed) go through Apify Proxy there.
 
+import { setTimeout as delay } from 'node:timers/promises';
 import { EnvHttpProxyAgent, ProxyAgent, fetch } from 'undici';
 
 const USER_AGENT =
@@ -18,7 +19,12 @@ const ROTATION_USES = 5;
 const ESCALATION_WINDOW = 40;
 const ESCALATION_MIN_LIMITED = 20;
 
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+export function retryDelay(value, now = Date.now()) {
+  const header = value?.trim();
+  if (!header) return 0;
+  const ms = /^\d+$/.test(header) ? Number(header) * 1000 : Date.parse(header) - now;
+  return ms > 0 ? ms : 0;
+}
 const sessionName = () => `ats${Math.random().toString(36).slice(2, 12)}`;
 
 export class HttpError extends Error {
@@ -42,7 +48,10 @@ export class HttpError extends Error {
 export function createHttpClient({ proxyConfiguration, fallbackProxy, onFallback, rotatingProxy, rotatingEscalation, onEscalate, escalationBudget, onBudgetSpent, datacenterProxy, maxRetries = 5, timeoutMs = 30000, backoffMs = 1000 } = {}) {
   let proxy = proxyConfiguration;
   let session = null;
-  let fallbackTried = false;
+  let fallback;
+  const fallbackSites = new Set();
+  const limitedSites = new Map();
+  const siteQueue = new Map();
   let rotating = null;
   let escalation = null;
   let escalated = false;
@@ -62,28 +71,30 @@ export function createHttpClient({ proxyConfiguration, fallbackProxy, onFallback
   const stopper = new AbortController();
   const stoppedError = (url) => new HttpError(`Stopped before ${url}: the run has all the jobs it may save`, { retryable: false, stopped: true });
 
-  async function dispatcherFor() {
-    if (!proxy) return envAgent;
+  async function dispatcherFor(origin) {
+    if (!proxy || (!proxyConfiguration && !fallbackSites.has(origin))) return envAgent;
     if (!session) session = new ProxyAgent(await proxy.newUrl(sessionName()));
     return session;
   }
 
-  // The first time a site limits direct requests, every later request goes through the fallback proxy.
-  async function switchToFallback() {
-    if (proxy || fallbackTried || !fallbackProxy) return false;
-    fallbackTried = true;
-    proxy = await fallbackProxy().catch(() => undefined);
-    if (proxy) onFallback?.();
-    return Boolean(proxy);
+  // A site's outage must not change how unrelated job boards are reached.
+  async function switchToFallback(origin) {
+    if (proxyConfiguration || !fallbackProxy || fallbackSites.has(origin)) return false;
+    fallback ??= fallbackProxy().catch(() => undefined);
+    proxy = await fallback;
+    if (!proxy) return false;
+    fallbackSites.add(origin);
+    onFallback?.();
+    return true;
   }
 
   // Requests marked `datacenter` use the proxy of the input, or else the datacenter proxy. Without
   // either (as in local runs) they go out like any other request.
-  async function datacenterDispatcher() {
-    if (proxyConfiguration || !datacenterProxy) return dispatcherFor();
+  async function datacenterDispatcher(origin) {
+    if (proxyConfiguration || !datacenterProxy) return dispatcherFor(origin);
     datacenter ??= datacenterProxy().catch(() => null);
     const configuration = await datacenter;
-    if (!configuration) return dispatcherFor();
+    if (!configuration) return dispatcherFor(origin);
     datacenterSession ??= new ProxyAgent(await configuration.newUrl(sessionName()));
     return datacenterSession;
   }
@@ -140,12 +151,12 @@ export function createHttpClient({ proxyConfiguration, fallbackProxy, onFallback
   // A rotating session: an idle one, or a new one from the proxy of the input, the rotating proxy
   // (or its escalation) or the fallback proxy, in this order. Without any proxy the request goes
   // out directly.
-  async function takeRotating() {
+  async function takeRotating(origin) {
     checkBudget();
     const reused = idle.pop();
     if (reused) return reused;
     let configuration = proxyConfiguration ?? await rotatingConfiguration();
-    configuration ??= proxy;
+    if (fallbackSites.has(origin)) configuration ??= proxy;
     return configuration ? { agent: new ProxyAgent(await configuration.newUrl(sessionName())), uses: 0, tier: tier() } : null;
   }
 
@@ -161,12 +172,24 @@ export function createHttpClient({ proxyConfiguration, fallbackProxy, onFallback
   // `rotate` takes a rotating session for every attempt. `accept(text)` tells a real answer from a
   // block page that comes with status 200 (such as an empty page or a login wall); a block page
   // is retried like a rate limit.
-  async function request(url, { method = 'GET', body, headers = {}, json = true, retries = maxRetries, rotate = false, datacenter: viaDatacenter = false, accept, redirect = 'follow', timeoutMs: requestTimeoutMs = timeoutMs } = {}) {
+  function request(url, options = {}) {
+    const origin = new URL(url).origin;
+    if (!options.respectSiteLimit) return send(url, origin, options);
+    // Workday listing and detail requests share the same site quota, even across queries.
+    const prev = siteQueue.get(origin) ?? Promise.resolve();
+    const current = prev.then(() => send(url, origin, options));
+    const done = current.catch(() => {});
+    siteQueue.set(origin, done);
+    return current.finally(() => { if (siteQueue.get(origin) === done) siteQueue.delete(origin); });
+  }
+
+  async function send(url, origin, { method = 'GET', body, headers = {}, json = true, retries = maxRetries, rotate = false, datacenter: viaDatacenter = false, accept, redirect = 'follow', timeoutMs: requestTimeoutMs = timeoutMs, respectSiteLimit = false }) {
     let lastError;
     for (let attempt = 1; attempt <= retries; attempt++) {
       if (stopper.signal.aborted) throw stoppedError(url);
-      const rotated = rotate ? await takeRotating() : null;
-      const dispatcher = rotated?.agent ?? (viaDatacenter ? await datacenterDispatcher() : await dispatcherFor());
+      if (limitedSites.has(origin)) throw limitedSites.get(origin);
+      const rotated = rotate ? await takeRotating(origin) : null;
+      const dispatcher = rotated?.agent ?? (viaDatacenter ? await datacenterDispatcher(origin) : await dispatcherFor(origin));
       let ok = false;
       stats.requests++;
       try {
@@ -199,9 +222,19 @@ export function createHttpClient({ proxyConfiguration, fallbackProxy, onFallback
         if (limited) stats.limited++;
         if (rotated?.tier === 'dear') stats.escalatedBytes += Buffer.byteLength(text);
         if (rotated?.tier === 'cheap') record(!limited && !(res.ok && accept && !accept(text)));
-        const switched = limited && !rotated && (await switchToFallback());
-        if (res.status === 429 || res.status >= 500 || (res.status === 403 && (Boolean(proxy) || Boolean(rotated) || switched))) {
-          throw new HttpError(`HTTP ${res.status} for ${url}`, { status: res.status });
+        const waitMs = res.status === 429 || res.status === 503 ? retryDelay(res.headers.get('retry-after')) : 0;
+        if ((respectSiteLimit && (res.status === 403 || (res.status === 429 && attempt >= retries))) || waitMs > 30000) {
+          const hint = waitMs ? ` Retry after ${Math.ceil(waitMs / 1000)} seconds.` : '';
+          const error = new HttpError(`HTTP ${res.status} from ${origin}.${hint} Requests to this site stopped.`, { status: res.status, retryable: false });
+          error.siteLimited = true;
+          limitedSites.set(origin, error);
+          throw error;
+        }
+        if (limited && !respectSiteLimit && !rotated && !viaDatacenter) await switchToFallback(origin);
+        if (res.status === 429 || res.status >= 500 || (res.status === 403 && (proxyConfiguration || rotated || fallbackSites.has(origin)))) {
+          const error = new HttpError(`HTTP ${res.status} for ${url}`, { status: res.status });
+          error.waitMs = waitMs;
+          throw error;
         }
         if (!res.ok) {
           throw new HttpError(`HTTP ${res.status} for ${url}: ${text.slice(0, 200)}`, { status: res.status, retryable: false });
@@ -229,7 +262,14 @@ export function createHttpClient({ proxyConfiguration, fallbackProxy, onFallback
         if (!rotated) dropSession(dispatcher === envAgent ? undefined : dispatcher);
         if (attempt < retries) {
           stats.retried++;
-          await sleep(Math.min(backoffMs * 2 ** (attempt - 1), 20 * backoffMs) + Math.random() * backoffMs / 2);
+          const base = respectSiteLimit && error.status === 429 ? 5 * backoffMs : backoffMs;
+          const backoff = Math.min(base * 2 ** (attempt - 1), 20 * backoffMs) + Math.random() * backoffMs / 2;
+          try {
+            await delay(Math.max(backoff, error.waitMs ?? 0), undefined, { signal: stopper.signal });
+          } catch (interrupted) {
+            if (stopper.signal.aborted) throw stoppedError(url);
+            throw interrupted;
+          }
         }
       } finally {
         release(rotated, ok);

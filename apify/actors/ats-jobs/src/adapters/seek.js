@@ -328,7 +328,7 @@ export async function completeJob(partial, source, { http, includeDescription },
       operationName: 'jobDetails',
       query: JOB_DETAILS_QUERY,
       variables: { jobId: String(partial.raw.id), zone: site.zone, locale: site.locale },
-    });
+    }, { retries: 3, respectSiteLimit: true });
     if (!result?.data && result?.errors?.length) throw new Error(`Job details failed: ${result.errors[0]?.message}`);
     const details = result?.data?.jobDetails;
     // The job was taken down after the search listed it.
@@ -364,7 +364,9 @@ export function chooseSplit(params) {
 async function* searchPages(source, params, context, seen, label = source.id) {
   const { http, log } = context;
   const brandTitle = BRANDS[SITES[source.site]?.brand ?? 'seek'].title;
-  const first = await http.getJson(searchUrl(source.site, params), { retries: 4 });
+  const options = { retries: 3, respectSiteLimit: true };
+  const first = await http.getJson(searchUrl(source.site, params), options);
+  if (!Array.isArray(first?.data) || first.totalCount == null) throw new Error('Invalid SEEK listing response.');
   const total = Number(first?.totalCount) || 0;
   if (label === source.id && params.where) {
     const place = first?.location?.description;
@@ -387,8 +389,8 @@ async function* searchPages(source, params, context, seen, label = source.id) {
   yield fresh(first?.data);
   const pages = Math.min(MAX_PAGES, Math.ceil(total / PAGE_SIZE));
   for (let page = 2; page <= pages; page++) {
-    const result = await http.getJson(searchUrl(source.site, params, page), { retries: 4 });
-    if (!result?.data?.length) break;
+    const result = await http.getJson(searchUrl(source.site, params, page), options);
+    if (!result?.data?.length) throw new Error('SEEK listing stopped before the reported total.');
     yield fresh(result.data);
   }
 }

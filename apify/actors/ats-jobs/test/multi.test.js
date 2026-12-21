@@ -43,7 +43,8 @@ test('multi: LinkedIn searches a city with its country, and no remote jobs', () 
     .map((key) => multi.parseCompany(key).inner.params.location);
   assert.deepEqual(place({ countries: ['DE'], location: 'Berlin' }), ['Berlin, Germany']);
   assert.deepEqual(place({ countries: ['DE', 'FR'], location: 'Berlin' }), ['Germany', 'France']);
-  assert.deepEqual(place({ countries: ['US'], remoteOnly: true }), []);
+  // LinkedIn has no remote filter here, so a remote-only search on LinkedIn alone has nothing to search.
+  assert.throws(() => place({ countries: ['US'], remoteOnly: true }), /No selected job site supports/);
   const [key] = multi.prepareInput({ searchQueries: ['python'], countries: ['US'], sources: ['linkedin'], postedWithinDays: 1 }).companies;
   const source = multi.parseCompany(key);
   assert.equal(source.id, 'LinkedIn: python in United States');
@@ -106,4 +107,12 @@ test('multi: the same job on two sites has one key', () => {
   const b = multi.dedupeKey({ title: 'senior software-engineer', companyName: 'Zoe GmbH', location: 'Berlin' });
   assert.equal(a, b);
   assert.notEqual(a, multi.dedupeKey({ title: 'Senior Software Engineer', companyName: 'Zoë GmbH', location: 'Munich' }));
+});
+
+test('multi: saved tasks that still select Jobstreet search Indeed and LinkedIn in its former countries only', () => {
+  const { companies } = multi.prepareInput({ searchQueries: ['accountant'], countries: ['MY', 'US'], sources: ['jobstreet'] });
+  const sources = companies.map((key) => multi.parseCompany(key));
+  assert.ok(sources.length > 0);
+  assert.ok(sources.every((source) => /^(Indeed|LinkedIn): accountant in Malaysia$/.test(source.id)), sources.map((s) => s.id).join('; '));
+  assert.throws(() => multi.prepareInput({ searchQueries: ['x'], countries: ['US'], sources: ['nosuchsite'] }), /Unknown job site/);
 });

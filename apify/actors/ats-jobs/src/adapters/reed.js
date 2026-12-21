@@ -197,7 +197,7 @@ function toPartialJob(listing) {
 export async function completeJob(partial, search, { http, includeDescription }) {
   if (!includeDescription) return toJob(partial.listing);
   try {
-    const details = parseJobPage(await http.getText(partial.jobUrl, { retries: 4 }));
+    const details = parseJobPage(await http.getText(partial.jobUrl, { retries: 3, respectSiteLimit: true }));
     // A job that is no longer live was taken down after the search listed it.
     if (details && details.isLive === false) return null;
     return toJob(partial.listing, details);
@@ -222,7 +222,7 @@ export async function* listJobs(search, context) {
   for (let page = 1; page <= pages; page++) {
     let result;
     try {
-      result = parseSearchPage(await http.getText(pageUrl(search.url, page), { retries: 4 }));
+      result = parseSearchPage(await http.getText(pageUrl(search.url, page), { retries: 3, respectSiteLimit: true }));
     } catch (error) {
       // Past the last page Reed answers 404.
       if (page > 1 && error.status === 404) break;

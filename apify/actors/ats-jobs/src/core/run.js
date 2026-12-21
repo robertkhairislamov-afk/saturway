@@ -126,12 +126,16 @@ export async function runScraper(Actor, adapter, rawInput, log) {
   const summaries = adapter.companySummary && !companyMode && rawInput?.companySummary !== false
     ? { dataset: await Actor.openDataset({ alias: 'companies' }), history: await openCompanyHistory(Actor), saved: 0 }
     : null;
-  const budget = Actor.getChargingManager().calculateMaxEventChargeCountWithinLimit(ITEM_EVENT);
+  let budget = Actor.getChargingManager().calculateMaxEventChargeCountWithinLimit(ITEM_EVENT);
 
   let saved = 0;
   let finished = 0;
   // Adapters that search several sites name each job; the same job from another source is skipped.
   const savedKeys = new Map();
+  // Source reads can overlap. Dataset writes share a budget and a deduplication index.
+  let writeChain = Promise.resolve();
+  let writeFailure = null;
+  const pendingHistory = [];
   // In company mode the limits count companies, saved at the end (the ones with most jobs first).
   // Jobs are read up to JOBS_READ_PER_COMPANY per company that may be saved: a few jobs make one
   // company, so reading every job of a large search for a short list of companies costs more than
@@ -186,7 +190,14 @@ export async function runScraper(Actor, adapter, rawInput, log) {
 
   async function scrapeCompany(company) {
     const stats = { input: company.input, company: company.id, jobsFound: 0, jobsMatched: 0, jobsSaved: 0, error: null };
-    const before = seenJobs ? await seenJobs.load(company.key) : null;
+    let before = null;
+    try {
+      if (seenJobs) before = await seenJobs.load(company.key);
+    } catch (error) {
+      stats.error = `Cannot read "Only new jobs" history: ${error.message}`;
+      log.warning(`${company.id}: ${stats.error}`);
+      return stats;
+    }
     if (before?.size === 0) log.info(`${company.id}: first run with "Only new jobs"; saving all current jobs and remembering them for next time.`);
     const listed = new Set();
     const handled = new Set();
@@ -199,8 +210,17 @@ export async function runScraper(Actor, adapter, rawInput, log) {
     let cutShort = false;
     const room = () => Math.min(roomLeft(), input.maxItemsPerCompany > 0 ? input.maxItemsPerCompany - stats.jobsSaved : Infinity);
 
-    // Saves as many jobs as the limits allow and reports whether all of them fit.
-    async function save(jobs) {
+    const sourceContext = { ...context, remaining: room };
+    let detailError;
+    // Recheck capacity and duplicate ownership after the preceding write has settled.
+    function save(jobs) {
+      if (!jobs.length) return room() > 0 && !writeFailure;
+      const write = writeChain.then(() => commit(jobs));
+      writeChain = write.catch(() => {});
+      return write;
+    }
+    async function commit(jobs) {
+      if (writeFailure) throw writeFailure;
       const fresh = adapter.dedupeKey ? jobs.filter((job) => {
         const owner = savedKeys.get(adapter.dedupeKey(job));
         if (!owner || owner === company.key) return true;
@@ -209,41 +229,55 @@ export async function runScraper(Actor, adapter, rawInput, log) {
         return false;
       }) : jobs;
       const taken = fresh.slice(0, Math.max(0, room()));
-      saved += taken.length;
-      stats.jobsSaved += taken.length;
-      for (const job of taken) {
-        handled.add(job.jobId);
-        if (adapter.dedupeKey) savedKeys.set(adapter.dedupeKey(job), company.key);
-      }
       if (taken.length > 0) {
         if (companyMode) {
           for (const job of taken) collector.add(job, company.id);
         } else {
           const scrapedAt = new Date().toISOString();
-          await Actor.pushData(taken.map((job) => toOutput(job, scrapedAt)));
+          try {
+            const receipt = await Actor.pushData(taken.map((job) => toOutput(job, scrapedAt)));
+            if (receipt?.eventChargeLimitReached && receipt.chargedCount < taken.length) {
+              taken.length = receipt.chargedCount;
+              budget = saved + taken.length;
+            }
+          } catch (error) {
+            // A failed request can have an uncertain outcome. Never resubmit a paid batch.
+            writeFailure = new Error(`Dataset write not confirmed: ${error.message}`);
+            http.stop();
+            throw writeFailure;
+          }
+        }
+        saved += taken.length;
+        stats.jobsSaved += taken.length;
+        for (const job of taken) {
+          handled.add(job.jobId);
+          if (adapter.dedupeKey) savedKeys.set(adapter.dedupeKey(job), company.key);
         }
         showProgress();
       }
       // A full run needs no more pages: requests still in progress for other sources end now (with
       // company summaries they finish, one request per board, so those companies are summarized).
       if (roomLeft() <= 0 && !summaries) http.stop?.();
-      return taken.length === fresh.length;
+      return room() > 0;
     }
 
     async function loadDetails(partials) {
-      const jobs = await mapWithConcurrency(partials, adapter.detailConcurrency ?? 8, async (partial) => {
+      const concurrency = company.site === 'workday' ? 1 : (adapter.detailConcurrency ?? 8);
+      const jobs = await mapWithConcurrency(partials, concurrency, async (partial) => {
         // Once other sources fill the run, the remaining details are not loaded.
-        if (room() <= 0) {
+        if (room() <= 0 || writeFailure || outOfTime || detailError?.siteLimited) {
           cutShort = true;
           return null;
         }
         try {
-          return await adapter.completeJob(partial, company, context);
+          return await adapter.completeJob(partial, company, sourceContext);
         } catch (error) {
           if (error.stopped) {
             cutShort = true;
             return null;
           }
+          stats.detailErrors = (stats.detailErrors ?? 0) + 1;
+          if (!detailError || error.siteLimited) detailError = error;
           log.warning(`${company.id}: could not load job ${partial.jobId}: ${error.message}`);
           return null;
         }
@@ -257,31 +291,32 @@ export async function runScraper(Actor, adapter, rawInput, log) {
       return matching;
     }
 
-    // Partial jobs (Workday) wait in a queue so their details load in large parallel batches.
-    const queue = [];
-    async function processQueue(all) {
-      while (queue.length > 0 && (all || !adapter.completeJob || queue.length >= Math.min(DETAIL_BATCH, room()))) {
+    // Finish each page before advancing. A later network fault cannot discard this page.
+    async function processQueue(queue) {
+      while (queue.length > 0) {
         const space = room();
-        if (space <= 0) return false;
+        if (space <= 0 || writeFailure || outOfTime) return false;
         // Details are loaded only for as many jobs as can still be saved.
         const batch = queue.splice(0, adapter.completeJob ? Math.min(DETAIL_BATCH, space) : queue.length);
         const matching = adapter.completeJob ? await loadDetails(batch) : batch;
         stats.jobsMatched += matching.length;
         if (!(await save(matching))) return false;
+        if (detailError?.siteLimited || cutShort) return false;
       }
       return true;
     }
 
     try {
       let broke = false;
-      for await (const page of adapter.listJobs(company, context)) {
+      for await (const page of adapter.listJobs(company, sourceContext)) {
         // The summary counts every job the board listed, also once the run is full.
         if (allJobs) for (const job of page) if (job?.jobId && !listed.has(job.jobId)) allJobs.push(job);
-        if (room() <= 0) {
+        if (room() <= 0 || writeFailure || outOfTime) {
           listingComplete = false;
           broke = true;
           break;
         }
+        const queue = [];
         for (const job of page) {
           if (!job?.jobId || listed.has(job.jobId)) continue;
           listed.add(job.jobId);
@@ -290,15 +325,14 @@ export async function runScraper(Actor, adapter, rawInput, log) {
           if (filter.matches(job)) queue.push(job);
           else handled.add(job.jobId);
         }
-        if (!(await processQueue(false))) {
+        if (!(await processQueue(queue))) {
           listingComplete = false;
           broke = true;
           break;
         }
       }
       listedToEnd = !broke;
-      if (listingComplete && !(await processQueue(true))) listingComplete = false;
-      if (cutShort) listingComplete = false;
+      if (cutShort || outOfTime || company.inner?.coverageLimited) listingComplete = false;
     } catch (error) {
       listingComplete = false;
       // Stopped because other sources filled the run: not a failure of this source.
@@ -308,6 +342,12 @@ export async function runScraper(Actor, adapter, rawInput, log) {
       }
     }
 
+    if (detailError) {
+      listingComplete = false;
+      stats.error ??= `${stats.detailErrors} job detail request(s) failed: ${detailError.message}`;
+    }
+    if (outOfTime && !listedToEnd) stats.error ??= 'Run time limit reached before reading the entire source.';
+    if (!listingComplete) stats.listingComplete = false;
     // A directory search summarizes only the companies with saved jobs.
     if (summaries && !stats.error && allJobs.length > 0 && (!company.fromDirectory || stats.jobsSaved > 0)) {
       try {
@@ -317,8 +357,19 @@ export async function runScraper(Actor, adapter, rawInput, log) {
       }
     }
 
-    if (seenJobs && (!stats.error || handled.size > 0)) {
-      await seenJobs.save(company.key, nextSeenIds({ before, listed, handled, listingComplete }));
+    if (seenJobs && (listingComplete || handled.size > 0)) {
+      const ids = nextSeenIds({ before, listed, handled, listingComplete });
+      const persist = async () => {
+        try {
+          await seenJobs.save(company.key, ids);
+        } catch (error) {
+          const message = `Could not update "Only new jobs" history, results may repeat: ${error.message}`;
+          stats.error = [stats.error, message].filter(Boolean).join('. ');
+          log.warning(`${company.id}: ${message}`);
+        }
+      };
+      if (companyMode) pendingHistory.push(persist);
+      else await persist();
     }
     if (before) stats.jobsNew = [...listed].filter((id) => !before.has(id)).length;
     const duplicates = stats.duplicates ? `, ${stats.duplicates} duplicates of jobs from other sources skipped` : '';
@@ -333,6 +384,7 @@ export async function runScraper(Actor, adapter, rawInput, log) {
   // message is throttled, and sources never wait for it: status updates go out one at a time.
   const showEach = companies.length <= 50;
   const results = await mapWithConcurrency(companies, adapter.companyConcurrency ?? 5, async (company) => {
+    if (writeFailure || outOfTime) return { input: company.input, company: company.id, jobsFound: 0, jobsMatched: 0, jobsSaved: 0, error: writeFailure?.message ?? 'Time limit reached before starting this source.' };
     if (roomLeft() <= 0) return { input: company.input, company: company.id, jobsFound: 0, jobsMatched: 0, jobsSaved: 0, error: null, skipped: 'limit reached' };
     working.add(company);
     showProgress(showEach);
@@ -354,8 +406,17 @@ export async function runScraper(Actor, adapter, rawInput, log) {
     const records = collector.records();
     companiesFound = records.length;
     const kept = records.slice(0, Math.min(input.maxItems > 0 ? input.maxItems : Infinity, budget));
-    for (let start = 0; start < kept.length; start += 500) await Actor.pushData(kept.slice(start, start + 500));
-    companiesSaved = kept.length;
+    for (let start = 0; start < kept.length; start += 500) {
+      const batch = kept.slice(start, start + 500);
+      const receipt = await Actor.pushData(batch);
+      if (receipt?.eventChargeLimitReached && receipt.chargedCount < batch.length) {
+        companiesSaved += receipt.chargedCount;
+        budget = companiesSaved;
+        break;
+      }
+      companiesSaved += batch.length;
+    }
+    if (companiesSaved === kept.length) await mapWithConcurrency(pendingHistory, 4, persist => persist());
   }
   await Actor.setValue('SUMMARY', {
     ats: adapter.name,
@@ -363,6 +424,7 @@ export async function runScraper(Actor, adapter, rawInput, log) {
     ...(summaries ? { companySummaries: summaries.saved } : {}),
     companies: summary,
   });
+  if (writeFailure) throw writeFailure;
   const { requests, retried, limited, blocked } = http.stats;
   if (retried > 0) log.info(`${requests} requests; ${retried} tried again after ${limited} rate limits and ${blocked} empty or blocked pages.`);
 

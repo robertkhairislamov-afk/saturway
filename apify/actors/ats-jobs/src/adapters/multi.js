@@ -1,6 +1,6 @@
 // One search across our job sites. Keywords and countries go to the job boards that cover those
 // countries (LinkedIn and Indeed everywhere, Dice, Welcome to the Jungle, StepStone,
-// SEEK, Reed, InfoJobs; Jobstreet refuses automated searches since December 2026); career site links go to their applicant tracking system (Greenhouse,
+// SEEK, Reed, InfoJobs); career site links go to their applicant tracking system (Greenhouse,
 // Lever, Ashby, Workday). Each source runs with its own adapter, and a job found on two sites is
 // saved once.
 
@@ -105,6 +105,7 @@ export const BOARDS = {
   wttj: { adapter: wttj, label: 'Welcome to the Jungle', countries: ['US', 'CA', 'GB', 'IE', 'FR', 'BE', 'NL', 'LU', 'DE', 'ES', 'IT'] },
   stepstone: { adapter: stepstone, label: 'StepStone', countries: ['DE'] },
   seek: { adapter: seek, label: 'SEEK', countries: ['AU', 'NZ'] },
+
   reed: { adapter: reed, label: 'Reed', countries: ['GB'] },
   infojobs: { adapter: infojobs, label: 'InfoJobs', countries: ['ES'] },
   indeed: { adapter: indeed, label: 'Indeed', countries: Object.keys(COUNTRIES).filter((code) => indeed.COUNTRIES[code]) },
@@ -124,12 +125,16 @@ export const CAREER_SITES = {
   greenhouse: { adapter: greenhouse, host: /(^|\.)greenhouse\.io$/i },
   lever: { adapter: lever, host: /(^|\.)lever\.co$/i },
   ashby: { adapter: ashby, host: /(^|\.)ashbyhq\.com$/i },
-  workday: { adapter: workday, host: /(^|\.)(myworkdayjobs|myworkdaysite)\.com$/i },
+  workday: { adapter: workday, host: /(^|\.)(myworkdayjobs|myworkdaysite|myworkday)\.com$/i },
   personio: { adapter: personio, host: personio.HOST },
   teamtailor: { adapter: teamtailor, host: teamtailor.HOST },
 };
 
-const toList = (value) => (Array.isArray(value) ? value : value ? [value] : []).map((item) => String(item).trim()).filter(Boolean);
+const LEGACY_JOBSTREET_COUNTRIES = new Set(['MY', 'SG', 'PH', 'ID']);
+const JOBSTREET_REPLACEMENTS = new Set(['indeed', 'linkedin']);
+
+const toList = (value) => (Array.isArray(value) ? value : value ? [value] : [])
+  .map((item) => String(item?.url ?? item?.value ?? item ?? '').trim()).filter(Boolean);
 
 export function careerSiteOf(link) {
   try {
@@ -152,7 +157,7 @@ function boardForms(board, { queries, countries, location, remoteOnly, postedWit
   if (board === 'dice') return [{ ...common, location, workplaceTypes: remoteOnly ? ['Remote'] : [], postedDate: dicePosted(postedWithinDays) }];
   // Welcome to the Jungle needs keywords and searches all the countries at once.
   if (board === 'wttj') return queries.length > 0 ? [{ ...common, countries, remoteTypes: remoteOnly ? ['fulltime'] : [], onlyWithSalary }] : [];
-  if (board === 'stepstone') return [{ ...common, location, remoteTypes: remoteOnly ? ['1'] : [] }];
+  if (board === 'stepstone') return [{ ...common, location: location || 'Deutschland', remoteTypes: remoteOnly ? ['1'] : [] }];
   if (board === 'reed') return [{ ...common, location }];
   // InfoJobs searches by province; a city that is no province searches all of Spain.
   if (board === 'infojobs') return [{ ...common, provinces: [provinceOf(location)].filter(Boolean), teleworking: remoteOnly ? ['2'] : [] }];
@@ -171,13 +176,22 @@ function boardForms(board, { queries, countries, location, remoteOnly, postedWit
 const KEY = /^multi:\/\/([a-z]+)(?:~([^/]*))?\/(.+)$/is;
 const keyOf = (site, inner, queries = []) => `multi://${site}${queries.length > 0 ? `~${queries.map(encodeURIComponent).join('|')}` : ''}/${inner}`;
 
-export function prepareInput(raw) {
+export function prepareInput(raw = {}) {
   const queries = toList(raw.searchQueries);
-  const links = toList(raw.companies);
-  let countries = [...new Set(toList(raw.countries).map((code) => code.toUpperCase()))].filter((code) => COUNTRIES[code]);
+  const links = toList(raw.companies).flatMap(link => link.split(/\r?\n/)).map(link => link.trim()).filter(Boolean)
+    .map(link => careerSiteOf(`https://${link}`) ? `https://${link}` : link);
+  const countriesGiven = toList(raw.countries).map(code => code.toUpperCase() === 'UK' ? 'GB' : code.toUpperCase());
+  let countries = [...new Set(countriesGiven)].filter(code => Object.hasOwn(COUNTRIES, code));
+  if (!countries.length && countriesGiven.length && !links.length) {
+    throw new Error(`Unknown country code: ${countriesGiven.join(', ')}. Use a supported two-letter code.`);
+  }
   // Keywords without countries search the United States; career site links alone need no country.
   if (countries.length === 0 && queries.length > 0 && links.length === 0) countries = ['US'];
-  const sites = toList(raw.sources).filter((site) => BOARDS[site]);
+  const sites = toList(raw.sources).map(site => site.toLowerCase());
+  const unknownSites = sites.filter((site) => site !== 'jobstreet' && !Object.hasOwn(BOARDS, site));
+  if (unknownSites.length > 0) throw new Error(`Unknown job site: ${unknownSites.join(', ')}.`);
+  // Keep older tasks working without expanding their coverage beyond Jobstreet's former markets.
+  const legacyCountries = sites.includes('jobstreet') ? countries.filter((code) => LEGACY_JOBSTREET_COUNTRIES.has(code)) : [];
   const form = {
     queries,
     // A city or region only makes sense for a single country.
@@ -188,8 +202,10 @@ export function prepareInput(raw) {
   };
   const keys = [];
   for (const [site, board] of Object.entries(BOARDS)) {
-    if (sites.length > 0 && !sites.includes(site)) continue;
-    const covered = countries.filter((code) => board.countries.includes(code));
+    const selectedCountries = sites.length === 0 || sites.includes(site)
+      ? countries
+      : JOBSTREET_REPLACEMENTS.has(site) ? legacyCountries : [];
+    const covered = selectedCountries.filter((code) => board.countries.includes(code));
     if (covered.length === 0) continue;
     for (const boardInput of boardForms(site, { ...form, countries: covered })) {
       for (const key of board.adapter.prepareInput(boardInput).companies) keys.push(keyOf(site, key));
@@ -199,6 +215,9 @@ export function prepareInput(raw) {
   for (const link of links) {
     const site = careerSiteOf(link);
     keys.push(site ? keyOf(site, link, queries) : link);
+  }
+  if (keys.length === 0 && (queries.length > 0 || sites.length > 0 || countriesGiven.length > 0)) {
+    throw new Error('No selected job site supports this country and filter combination. Choose a compatible job site or add a company career page.');
   }
   return { ...raw, companies: keys };
 }

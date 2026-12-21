@@ -1320,3 +1320,9 @@ Google Play, Lever, Ashby, Greenhouse и Google News пока дальше пе�
 - Расписание pattaya-condos-weekly (SQESovA1ZJPLWbSKW): действие теперь RUN_ACTOR_TASK → эта задача; cron «13 2 * * 1» Asia/Bangkok без изменений, nextRunAt 2026-12-20T19:13:00Z.
 - Вебхук `V2Bi0LyYNnIvl2Jdz`: condition actorTaskId = задача (не актор: Пхукет, пилоты и проверки на сайт не идут), только ACTOR.RUN.SUCCEEDED, https://mozartstandard.com/api/market/webhook, payload {eventType, eventData, createdAt}, заголовок X-Market-Secret (секрет от владельца файлом, в чат/репозиторий не попадал), doNotRetry false, idempotencyKey mozart-site-pattaya-weekly. Test через API (/webhooks/{id}/test, актор не запускался): с заглушкой 401 unauthorized, с секретом **400 invalid_payload** — секрет принят.
 - Не трогали: коммерция (отдельная задача без вебхука сайта, по решению 13.12 — ещё не создана), Пхукет (вебхук после решения о еженедельном сборе).
+
+### 21.12 — Разбор «0 прибыли» и Jobstreet
+
+- API (30 дней): живые пользователи только у All-in-One (9; 7 дн. 5; 201 успешный чужой запуск), Indeed 3, LinkedIn ~2; у остальных ~29 запусков (по всей видимости, ежедневная автопроверка Apify) или 0. Доход за декабрь API не показывает — нужен скриншот Insights владельца. Ноябрь ≈ $13.92, ~80% от 2 платящих All-in-One.
+- **Jobstreet (bgq9Mb5iIBRgOrGvn): 118 из 118 запусков за 30 дней упали** — сайт отвечает 403 на поиск (и через прокси Apify). Обход блокировки не делаем. По решению владельца 21.12 помечен **deprecated** (`isDeprecated: true`, обратимо; снять с публикации платный актор через API нельзя — как JobsDB).
+- All-in-One использует Jobstreet для MY/SG/PH/ID; запуск падает, только если не прочитался ни один источник (Indeed и LinkedIn покрывают эти страны), так что отказ Jobstreet его не роняет, но тратит время. Убрать Jobstreet из All-in-One — по решению владельца.

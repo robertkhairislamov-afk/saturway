@@ -1,6 +1,6 @@
 # All-in-One Jobs Scraper
 
-**Search LinkedIn, Indeed and 7 more job boards at once, plus company career sites.** Enter keywords and countries, and get jobs from LinkedIn, Indeed, Dice, Welcome to the Jungle, StepStone, SEEK, Jobstreet, Reed and InfoJobs, plus the Greenhouse, Lever, Ashby, Workday, Personio or Teamtailor career sites of the companies you add, in one format, with duplicates across sites removed. Salary as numbers, full descriptions, apply links. **$1 per 1,000 jobs, no start fee.**
+**Search LinkedIn, Indeed and 6 more job boards at once, plus company career sites.** Enter keywords and countries, and get jobs from LinkedIn, Indeed, Dice, Welcome to the Jungle, StepStone, SEEK, Reed and InfoJobs, plus the Greenhouse, Lever, Ashby, Workday, Personio or Teamtailor career sites of the companies you add, in one format, with duplicates across sites removed. Salary as numbers, full descriptions, apply links. **$1 per 1,000 jobs, no start fee.**
 
 One search, many job sites: the Actor sends your keywords to every job board that covers your countries, reads the career sites of the companies you list, and merges everything into one clean table. A job with the same title, company and city on two sites is saved once, and duplicates are free. Each job keeps its source, so you always know where it came from. Run it on a schedule to get **only new jobs** from all sites at once. No browser, no login.
 
@@ -17,7 +17,7 @@ One search, many job sites: the Actor sends your keywords to every job board tha
 - 📋 **A report for every run**: the status message names any site that failed, and the **Run summary** on the Output tab lists every site with jobs found, matched and saved.
 - 📈 **Hiring companies (lead lists)**: switch **What to save** to *Hiring companies* and get one row per employer across all sites: the same company found on Indeed, LinkedIn and SEEK becomes one record, with its number of matching jobs, jobs of the last 7 and 30 days, the teams it hires for, places, pay range, company details and the sites it posts on. Staffing agencies are left out.
 - 🆕 **Only new jobs since the last run**: one daily job alert across all sites.
-- 🏷️ **Source of every job** in the `ats` field: `linkedin`, `indeed`, `dice`, `wttj`, `stepstone`, `seek`, `jobstreet`, `reed`, `infojobs`, `greenhouse`, `lever`, `ashby` or `workday`.
+- 🏷️ **Source of every job** in the `ats` field: `linkedin`, `indeed`, `dice`, `wttj`, `stepstone`, `seek`, `reed`, `infojobs`, `greenhouse`, `lever`, `ashby` or `workday`.
 
 ## Which sites cover which countries?
 
@@ -30,8 +30,7 @@ One search, many job sites: the Actor sends your keywords to every job board tha
 | Spain | InfoJobs (a city that is a province, such as Madrid, searches that province), Welcome to the Jungle |
 | Ireland, France, Belgium, Netherlands, Luxembourg, Italy, Canada | Welcome to the Jungle |
 | Australia, New Zealand | SEEK |
-| Malaysia, Singapore, Philippines, Indonesia | Jobstreet |
-| Hong Kong, Thailand, Austria, Switzerland, Portugal, Poland, Czechia, Hungary, Romania, Greece, Ukraine, Sweden, Denmark, Norway, Finland, Türkiye, Israel, United Arab Emirates, Saudi Arabia, Qatar, Kuwait, Bahrain, Oman, Egypt, Morocco, Nigeria, South Africa, India, Pakistan, Japan, South Korea, China, Taiwan, Vietnam, Brazil, Mexico, Argentina, Chile, Colombia, Peru, Ecuador, Uruguay, Venezuela, Costa Rica, Panama | LinkedIn and Indeed only |
+| Malaysia, Singapore, Philippines, Indonesia, Hong Kong, Thailand, Austria, Switzerland, Portugal, Poland, Czechia, Hungary, Romania, Greece, Ukraine, Sweden, Denmark, Norway, Finland, Türkiye, Israel, United Arab Emirates, Saudi Arabia, Qatar, Kuwait, Bahrain, Oman, Egypt, Morocco, Nigeria, South Africa, India, Pakistan, Japan, South Korea, China, Taiwan, Vietnam, Brazil, Mexico, Argentina, Chile, Colombia, Peru, Ecuador, Uruguay, Venezuela, Costa Rica, Panama | LinkedIn and Indeed only |
 | Any country | Greenhouse, Lever, Ashby, Workday, Personio and Teamtailor career sites you add |
 
 ## What data does it extract?
@@ -49,7 +48,7 @@ One search, many job sites: the Actor sends your keywords to every job board tha
 | `jobUrl` / `applyUrl` | https://www.dice.com/job-detail/b707fbf4-… |
 | `descriptionText` / `descriptionHtml` | full job description |
 
-Each site adds its own extra fields, such as `seniorityLevel`, `industries` and `applicants` on LinkedIn, `jobTypes`, `benefits` and `companySize` on Indeed, `skills` on Dice, `benefits` on StepStone, `companyIndustry` and `companySize` on SEEK and Jobstreet, or `department` on company career sites.
+Each site adds its own extra fields, such as `seniorityLevel`, `industries` and `applicants` on LinkedIn, `jobTypes`, `benefits` and `companySize` on Indeed, `skills` on Dice, `benefits` on StepStone, `companyIndustry` and `companySize` on SEEK, or `department` on company career sites.
 
 ## How to scrape jobs from many sites at once
 

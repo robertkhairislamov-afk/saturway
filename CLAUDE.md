@@ -92,8 +92,8 @@ The owner (Mozart Standard Co., Pattaya, Thailand) runs an Apify Store portfolio
    which guides say requires an AliExpress seller account in 6 countries (unverified).
 3. **Workday Jobs Scraper**: deprecated, still blocked (429 from Apify, 29.11); owner's decision
    pending on cancelling monetization and unpublishing.
-4. **App Data All-in-One**: published 28.11; month result on 28.12 (scheduled): users and revenue,
-   search positions against the 27.11 baseline.
+4. **App Data All-in-One**: month result 28.12: 0 users in 30 days, no revenue. By the owner's rule of
+   27.11 no more "all-in-one" combo Actors are built. It stays published (costs nothing).
 5. **UAE Property Deals**: stays published by the owner's decision (Property Finder's terms forbid
    automated access); waiting for the Dubai friend on rebuilding it on official DLD data. DLD CSV:
    add CSV input once the owner uploads the first file.

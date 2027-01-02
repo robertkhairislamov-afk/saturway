@@ -116,3 +116,45 @@ test('multi: saved tasks that still select Jobstreet search Indeed and LinkedIn 
   assert.ok(sources.every((source) => /^(Indeed|LinkedIn): accountant in Malaysia$/.test(source.id)), sources.map((s) => s.id).join('; '));
   assert.throws(() => multi.prepareInput({ searchQueries: ['x'], countries: ['US'], sources: ['nosuchsite'] }), /Unknown job site/);
 });
+
+test('multi: removed job sites are skipped, and replaced only when nothing else can be searched', () => {
+  const run = (input) => {
+    const { companies, inputNotices } = multi.prepareInput({ searchQueries: ['nurse'], ...input });
+    return { sites: sitesOf(companies), inputNotices };
+  };
+  assert.deepEqual(run({ countries: ['US'], sources: ['glassdoor', 'dice'] }), { sites: ['dice'], inputNotices: ['Glassdoor no longer available'] });
+  assert.deepEqual(run({ countries: ['US'], sources: ['Glassdoor'] }), {
+    sites: ['indeed', 'linkedin'],
+    inputNotices: ['Glassdoor no longer available, searched Indeed and LinkedIn instead'],
+  });
+  // Dice covers no British jobs, so Glassdoor's replacements are searched.
+  assert.deepEqual(run({ countries: ['GB'], sources: ['glassdoor', 'dice'] }).sites, ['indeed', 'linkedin']);
+  // JobsDB covered only Hong Kong and Thailand.
+  assert.deepEqual(multi.prepareInput({ searchQueries: ['nurse'], countries: ['HK', 'US'], sources: ['jobsdb'] }).companies
+    .map((key) => multi.parseCompany(key).id), ['Indeed: nurse in Hong Kong', 'LinkedIn: nurse in Hong Kong']);
+  assert.throws(() => run({ countries: ['US'], sources: ['jobsdb'] }), /JobsDB no longer available/);
+  // A wrong name among good ones does not stop the search; a good input has no notices.
+  assert.deepEqual(run({ countries: ['US'], sources: ['dice', 'nosuchsite'] }), { sites: ['dice'], inputNotices: ['unknown job site skipped: nosuchsite'] });
+  assert.deepEqual(run({ countries: ['US'], sources: ['Welcome to the Jungle'] }), { sites: ['wttj'], inputNotices: [] });
+  // Career site links still run next to a removed site.
+  assert.deepEqual(run({ sources: ['glassdoor'], companies: ['https://jobs.lever.co/zoox'] }).sites, ['lever']);
+});
+
+test('multi: countries are understood by code or by name', () => {
+  const codes = { US: ['us', 'USA', 'U.S.A.', 'United States'], GB: ['UK', 'Great Britain'], DE: ['Germany', 'deutschland'], TR: ['Turkey', 'Türkiye'], NL: ['The Netherlands'], ES: ['España'], AE: ['UAE'] };
+  for (const [code, names] of Object.entries(codes)) for (const name of names) assert.equal(multi.countryCodeOf(name), code, name);
+  for (const name of ['Atlantis', 'XX', 'constructor', '']) assert.equal(multi.countryCodeOf(name), null, name);
+  // "UK" and "GB" are one country, so the city still applies.
+  const { companies, inputNotices } = multi.prepareInput({ searchQueries: ['nurse'], countries: ['UK', 'GB', 'Atlantis'], location: 'Leeds', sources: ['linkedin'] });
+  assert.deepEqual(companies.map((key) => multi.parseCompany(key).inner.params.location), ['Leeds, United Kingdom']);
+  assert.deepEqual(inputNotices, ['unknown country skipped: Atlantis']);
+  // An unknown country alone must not search (and charge for) another one.
+  assert.throws(() => multi.prepareInput({ searchQueries: ['nurse'], countries: ['Atlantis'] }), /Unknown country code/);
+});
+
+test('multi: an input that no chosen site can search says why', () => {
+  const error = (input) => { try { multi.prepareInput(input); } catch (e) { return e.message; } return null; };
+  assert.match(error({ searchQueries: ['nurse'], countries: ['GB'], sources: ['dice'] }), /Dice covers only United States/);
+  assert.match(error({ searchQueries: ['nurse'], countries: ['US'], sources: ['linkedin'], remoteOnly: true }), /LinkedIn cannot search remote jobs only/);
+  assert.match(error({ countries: ['US'], sources: ['linkedin'] }), /LinkedIn needs keywords/);
+});

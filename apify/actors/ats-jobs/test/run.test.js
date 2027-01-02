@@ -197,3 +197,17 @@ test('a site that limits requests midway: the saved jobs are delivered, the run 
   assert.equal(actor.dataset.length, 2);
   assert.match(result.message, /Saved 2 jobs from 1 company \(1 failed: nvidia\)/);
 });
+
+test('what the adapter left out of the input is named in the log and the final message', async () => {
+  const warnings = [];
+  const log = { ...silentLog, warning: (text) => warnings.push(text) };
+  const adapter = { ...fakeAdapter({ alpha: [[job('alpha', 1)]], empty: [] }), inputNotices: true, prepareInput: (raw) => ({ ...raw, inputNotices: ['OldSite no longer available'] }) };
+  const { message } = await runScraper(fakeActor(), adapter, { companies: ['alpha'] }, log);
+  assert.match(message, /Saved 1 jobs from 1 company \(OldSite no longer available\)/);
+  assert.deepEqual(warnings, ['Input: OldSite no longer available.']);
+  const nothing = await runScraper(fakeActor(), adapter, { companies: ['empty'] }, silentLog);
+  assert.match(nothing.message, /No jobs matched the filters in 1 company \(OldSite no longer available\)/);
+  // Other Actors do not take notices from the user's own input.
+  const plain = await runScraper(fakeActor(), fakeAdapter({ alpha: [[job('alpha', 1)]] }), { companies: ['alpha'], inputNotices: ['x'] }, silentLog);
+  assert.doesNotMatch(plain.message, /x/);
+});

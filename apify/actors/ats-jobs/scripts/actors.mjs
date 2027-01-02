@@ -1581,7 +1581,8 @@ function multiInputSchema() {
         type: 'array',
         editor: 'select',
         description: 'Where to search. LinkedIn and Indeed cover every country here, and each country also goes to the other sites that cover it: the United States to Dice and Welcome to the Jungle; Germany to StepStone and Welcome to the Jungle; the UK to Reed and Welcome to the Jungle; Spain to InfoJobs and Welcome to the Jungle; Australia and New Zealand to SEEK; Canada and western Europe to Welcome to the Jungle.',
-        items: selectOf(multi.COUNTRIES),
+        // Suggested, not a strict list: API users also send names ("Germany", "USA"), which the code understands.
+        items: { type: 'string', enumSuggestedValues: Object.keys(multi.COUNTRIES), enumTitles: Object.values(multi.COUNTRIES) },
         prefill: ['US'],
       },
       location: {
@@ -1594,8 +1595,8 @@ function multiInputSchema() {
         title: 'Job sites',
         type: 'array',
         editor: 'select',
-        description: 'Search only these sites. Leave empty for every site that covers your countries. Older tasks that selected Jobstreet now use Indeed and LinkedIn in the same countries.',
-        // Suggested, not a strict list: saved tasks that still name "jobstreet" must pass the input check.
+        description: 'Search only these sites. Leave empty for every site that covers your countries. Glassdoor, JobsDB and Jobstreet are no longer available; older tasks that select only these use Indeed and LinkedIn instead.',
+        // Suggested, not a strict list: saved tasks that still name a removed site must pass the input check.
         items: { type: 'string', enumSuggestedValues: boards.map(([site]) => site), enumTitles: boards.map(([, board]) => board.label) },
       },
       companies: {

@@ -58,7 +58,11 @@ function parseCompanies(adapter, values, log) {
 
 export async function runScraper(Actor, adapter, rawInput, log) {
   // Adapters whose sources are not company boards (Dice searches) turn their input into sources first.
-  const input = normalizeInput(adapter.prepareInput ? adapter.prepareInput(rawInput) : rawInput, adapter.exampleInput);
+  const prepared = adapter.prepareInput ? adapter.prepareInput(rawInput) : rawInput;
+  const input = normalizeInput(prepared, adapter.exampleInput);
+  // What the adapter left out of the input (All-in-One: removed or unknown job sites). Named in the log and the final message.
+  const inputNotices = adapter.inputNotices === true && Array.isArray(prepared.inputNotices) ? prepared.inputNotices : [];
+  for (const notice of inputNotices) log.warning(`Input: ${notice}.`);
   const [one, many] = adapter.sourceNames ?? ['company', 'companies'];
   // "3 companies"; adapters with several kinds of sources count each kind: "1 search and 2 companies".
   const countOf = (sources) => (adapter.sourceKinds
@@ -448,6 +452,7 @@ export async function runScraper(Actor, adapter, rawInput, log) {
     notes.push(`${failed.length} failed: ${names}${failed.length > 3 ? ' and more, see the run summary' : ''}`);
   }
   if (rejected.length > 0) notes.push(`${rejected.length} skipped as invalid`);
+  notes.push(...inputNotices);
   if (companyMode && collector.skipped.staffing > 0) notes.push(`${collector.skipped.staffing} staffing agencies left out`);
   if (companyMode && collector.skipped.hidden > 0) notes.push(`${collector.skipped.hidden} jobs of unnamed or confidential employers left out`);
   if (stopped) notes.push(stopped);
@@ -455,7 +460,7 @@ export async function runScraper(Actor, adapter, rawInput, log) {
   const newText = input.onlyNew ? 'new ' : '';
   const notesText = notes.length > 0 ? ` (${notes.join(', ')})` : '';
   let message;
-  if (saved === 0 && failed.length === 0 && !stopped) message = `No ${newText}jobs matched the filters in ${companiesText}.`;
+  if (saved === 0 && failed.length === 0 && !stopped) message = `No ${newText}jobs matched the filters in ${companiesText}${inputNotices.length > 0 ? ` (${inputNotices.join(', ')})` : ''}.`;
   else if (companyMode) message = `Saved ${companiesSaved} hiring companies from ${saved} ${newText}jobs in ${companiesText}${notesText}.`;
   else message = `Saved ${saved} ${newText}jobs from ${companiesText}${notesText}.`;
   if (summaries?.saved > 0) message += ` Free company summaries: ${summaries.saved}.`;

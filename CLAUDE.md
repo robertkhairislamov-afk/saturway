@@ -101,7 +101,8 @@ The owner (Mozart Standard Co., Pattaya, Thailand) runs an Apify Store portfolio
    add CSV input once the owner uploads the first file.
 6. Reviews offer (Apify, $20): TrustRadius rejected the review (16.11), so the reward form cannot be
    completed; do not send it.
-7. Thai property: Pattaya weekly schedule runs on Mondays with page checks.
+7. Thai property: weekly schedules, Pattaya on Mondays and Phuket on Tuesdays (02:13 Bangkok), housing
+   only. The site webhook is on the Pattaya task only; Phuket needs the owner's "да" and the secret.
 8. **Pattaya business map (internal use, 2.12)**: one run with the official Google Places API (New)
    on the owner's own Google Cloud account (company, Thailand; no extra accounts for trial credits).
    Plan at $0: count places with the free IDs-only Text Search, then a sample (≤100 places per district

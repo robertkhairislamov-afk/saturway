@@ -13,8 +13,10 @@ The owner (Mozart Standard Co., Pattaya, Thailand) runs an Apify Store portfolio
 
 ## Deploying to Apify
 
-- The API token is the `APIFY_TOKEN` environment variable. Never print, log or commit it, and never
-  ask for tokens or passwords in chat.
+- The API token is a network secret of the environment for api.apify.com (since 2.01.2027): the proxy
+  adds it to every request, so run scripts with `APIFY_TOKEN=proxy-injected` (Node also needs
+  `NODE_USE_ENV_PROXY=1`). The old value of the `APIFY_TOKEN` variable is dead (401). Never print, log
+  or commit a token, and never ask for tokens or passwords in chat: use the secure credential form.
 - Deploy = upload the Actor folder as source files (`PUT /v2/acts/{id}/versions/0.1` with
   `sourceType: SOURCE_FILES`, skipping `node_modules`, `storage`, `test`), then build tag `latest`.
 - New Actors are created **private**. The owner publishes them, uploads icons and posts. Prices:
@@ -115,3 +117,5 @@ The owner (Mozart Standard Co., Pattaya, Thailand) runs an Apify Store portfolio
    is `latest` again (owner's approval, 21.12); tags `no-jobstreet`, `stability-check` and
    `qa-all-in-one` (versions 0.2–0.4) are left unused. Deploy All-in-One only from `ats-jobs`; the other job Actors get the new shared
    core (`src/core/http.js`, `run.js`) on their next deploy.
+   Build 0.1.47 (2.01.2027): removed sites in old tasks (Glassdoor, JobsDB, Jobstreet) no longer stop a
+   run. Check on 9.01 whether its failures (29 of 281 in 30 days on 2.01) stopped growing.
